@@ -4,6 +4,7 @@ import '@fontsource/barlow/500.css'
 import '@fontsource/barlow/600.css'
 import '@fontsource/barlow-condensed/600.css'
 import '@fontsource/barlow-condensed/700.css'
+import 'leaflet/dist/leaflet.css'
 import './index.css'
 import { App } from './App.tsx'
 

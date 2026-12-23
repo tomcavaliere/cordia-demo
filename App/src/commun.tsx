@@ -4,12 +4,16 @@ import type { Statut, Store, User } from './types.ts'
 
 export type Page = { nom: string; refugeId?: string; jour?: string }
 
+export type VueRefuges = 'carte' | 'liste'
+
 type Contexte = {
   s: Store
   moi: User
   /** Applique une règle à l'état et affiche un message. */
   agir: (regle: (s: Store) => Store, message?: string) => void
   aller: (page: Page) => void
+  vueRefuges: VueRefuges
+  setVueRefuges: (vue: VueRefuges) => void
 }
 
 export const AppContexte = createContext<Contexte | null>(null)
@@ -19,6 +23,7 @@ const nombre = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 })
 const monnaie = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' })
 export const kg = (n: number) => `${nombre.format(n)} kg`
 export const euros = (centimes: number) => monnaie.format(centimes / 100)
+export const altitude = (m: number) => `${m.toLocaleString('fr-FR')} m`
 export const pluriel = (n: number, mot: string, mots = mot + 's') => `${n} ${n > 1 ? mots : mot}`
 
 export const nomRefuge = (s: Store, id: string) => s.refuges.find((r) => r.id === id)!.nom

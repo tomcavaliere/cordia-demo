@@ -18,14 +18,15 @@ export function donneesDemo(jour: string): Store {
   return {
     jour,
     jourReel: jour,
+    // Refuges fictifs, posés à un endroit du massif qui a à peu près cette altitude.
     refuges: [
-      { id: 'lac-noir', nom: 'Refuge du Lac Noir', massif: 'Belledonne', altitude: 2150 },
-      { id: 'combe-grise', nom: 'Refuge de la Combe Grise', massif: 'Belledonne', altitude: 1980 },
-      { id: 'hauts-paturages', nom: 'Refuge des Hauts Pâturages', massif: 'Chartreuse', altitude: 1720 },
-      { id: 'aiguille-rousse', nom: 'Refuge de l’Aiguille Rousse', massif: 'Écrins', altitude: 2560 },
-      { id: 'vallon-clair', nom: 'Refuge du Vallon Clair', massif: 'Écrins', altitude: 2290 },
-      { id: 'col-des-marmottes', nom: 'Refuge du Col des Marmottes', massif: 'Vanoise', altitude: 2480 },
-      { id: 'dent-grise', nom: 'Refuge de la Dent Grise', massif: 'Vanoise', altitude: 2390 },
+      { id: 'lac-noir', nom: 'Refuge du Lac Noir', massif: 'Belledonne', altitude: 2150, latitude: 45.125, longitude: 5.91 },
+      { id: 'combe-grise', nom: 'Refuge de la Combe Grise', massif: 'Belledonne', altitude: 1980, latitude: 45.305, longitude: 6.11 },
+      { id: 'hauts-paturages', nom: 'Refuge des Hauts Pâturages', massif: 'Chartreuse', altitude: 1720, latitude: 45.385, longitude: 5.81 },
+      { id: 'aiguille-rousse', nom: 'Refuge de l’Aiguille Rousse', massif: 'Écrins', altitude: 2560, latitude: 44.98, longitude: 6.375 },
+      { id: 'vallon-clair', nom: 'Refuge du Vallon Clair', massif: 'Écrins', altitude: 2290, latitude: 44.785, longitude: 6.17 },
+      { id: 'col-des-marmottes', nom: 'Refuge du Col des Marmottes', massif: 'Vanoise', altitude: 2480, latitude: 45.24, longitude: 6.655 },
+      { id: 'dent-grise', nom: 'Refuge de la Dent Grise', massif: 'Vanoise', altitude: 2390, latitude: 45.445, longitude: 6.83 },
     ],
     commerces: [
       { id: 'boulangerie', nom: 'Boulangerie du village', refugeIds: ['lac-noir', 'combe-grise'] },

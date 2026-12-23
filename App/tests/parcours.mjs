@@ -10,11 +10,28 @@ const navigateur = await chromium.launch({ channel: 'chrome' })
 
 try {
   await Promise.all([390, 1366].map(async (width) => {
-    const page = await navigateur.newPage({ viewport: { width, height: 800 }, locale: 'fr-FR' })
+    const page = await navigateur.newPage({
+      viewport: { width, height: 800 }, locale: 'fr-FR',
+      permissions: ['geolocation'], geolocation: { latitude: 45.19, longitude: 5.72 },
+    })
     page.setDefaultTimeout(5000)
     const erreurs = []
     page.on('pageerror', (e) => erreurs.push(e.message))
-    page.on('console', (m) => m.type() === 'error' && erreurs.push(m.text()))
+    page.on('console', (m) => m.type() === 'error' && !(reseauCoupe && m.text().includes('ERR_FAILED')) && erreurs.push(m.text()))
+
+    // Fonds de carte simulés, et demandes de position comptées puis pilotées par « reponse ».
+    let reseauCoupe = false
+    await page.route(/data\.geopf\.fr|tile\.openstreetmap\.org/, (r) => (reseauCoupe ? r.abort() : r.fulfill({ path: 'public/icone.png' })))
+    await page.addInitScript(() => {
+      window.demandes = 0
+      const lire = navigator.geolocation.getCurrentPosition.bind(navigator.geolocation)
+      navigator.geolocation.getCurrentPosition = (ok, non, options) => {
+        window.demandes++
+        if (window.reponse === 'refus') non({ code: 1, PERMISSION_DENIED: 1 })
+        else if (window.reponse === 'attente') window.finir = () => ok({ coords: { latitude: 45, longitude: 6 } })
+        else lire(ok, non, options)
+      }
+    })
 
     let n = 0
     const vue = async (nom) => {
@@ -124,6 +141,85 @@ try {
     await page.getByLabel('Refuge de la Dent Grise').check()
     await bouton('Créer mon compte').click()
     await page.getByText('Aucune demande en attente').waitFor()
+
+    // Carte des refuges
+    await role(/Léa Martin/)
+    const reperes = page.locator('.carte .repere')
+    const repere = (nom) => page.locator('.carte').getByRole('button', { name: nom })
+    assert.equal(await reperes.count(), 7, 'un repère par refuge')
+    await repere('Refuge de la Dent Grise, rien à monter').waitFor()
+    const chevauche = await reperes.evaluateAll((es) => {
+      const b = es.map((e) => e.getBoundingClientRect())
+      return b.some((x, i) => b.some((y, k) => k > i && x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom))
+    })
+    assert.ok(!chevauche, 'les repères ne se chevauchent pas')
+
+    await repere('Refuge du Lac Noir, 3 produits à monter').focus()
+    await page.keyboard.press('Enter')
+    await vue('carte')
+    const mesures = await page.evaluate(() => {
+      const zoom = document.querySelector('.leaflet-control-zoom-in').getBoundingClientRect()
+      const cible = document.querySelector('.refuge-choisi button').getBoundingClientRect()
+      return {
+        rond: getComputedStyle(document.querySelector('.repere')).display,
+        zoom: [zoom.width, zoom.height],
+        visible: document.elementFromPoint(cible.x + cible.width / 2, cible.bottom - 2)?.textContent === 'Voir le refuge',
+      }
+    })
+    if (mesures.rond !== 'grid') erreurs.push(`repère déformé : ${mesures.rond}`)
+    if (Math.min(...mesures.zoom) < 44) erreurs.push(`boutons de zoom trop petits : ${mesures.zoom}`)
+    if (!mesures.visible) erreurs.push('le refuge choisi est hors de l’écran')
+    await bouton('Voir le refuge').click()
+    await page.getByRole('heading', { name: 'Refuge du Lac Noir' }).waitFor()
+    await bouton('Tous les refuges').click()
+    assert.equal(await reperes.count(), 7, 'retour sur la carte')
+    await bouton('Liste').click()
+    assert.equal(await reperes.count(), 0)
+    await vue('liste')
+    await bouton(/Refuge du Vallon Clair/).click()
+    await bouton('Tous les refuges').click()
+    await bouton(/Refuge du Vallon Clair/).waitFor()
+    await bouton('Carte').click()
+
+    const demandes = () => page.evaluate(() => window.demandes)
+    assert.equal(await demandes(), 0, 'aucune demande de position avant le clic')
+    await bouton('Me localiser').click()
+    await page.getByText('Refuge le plus proche : Refuge du Lac Noir').waitFor()
+    assert.equal(await demandes(), 1)
+    await vue('position')
+    await page.context().setGeolocation({ latitude: 48.85, longitude: 2.35 })
+    await bouton('Me localiser').click()
+    await page.getByText('Refuge le plus proche : Refuge des Hauts Pâturages').waitFor()
+    await page.waitForFunction(() => {
+      const cadre = document.querySelector('.carte').getBoundingClientRect()
+      return [...document.querySelectorAll('.carte .moi, .carte .choisi')].filter((e) => {
+        const b = e.getBoundingClientRect()
+        return b.left >= cadre.left && b.right <= cadre.right && b.top >= cadre.top && b.bottom <= cadre.bottom
+      }).length === 2
+    })
+    await page.evaluate(() => { window.reponse = 'refus' })
+    await bouton('Me localiser').click()
+    await page.getByText('Position refusée').waitFor()
+    await vue('position-refusee')
+    await page.evaluate(() => { window.reponse = 'attente' })
+    await bouton('Me localiser').click()
+    await bouton('Liste').click()
+    await page.evaluate(() => window.finir())
+    await bouton('Carte').click()
+
+    for (let i = 0; i < 7; i++) await bouton('Jour suivant').click()
+    await repere('Refuge du Lac Noir, 2 produits à monter').waitFor()
+
+    reseauCoupe = true
+    await page.getByLabel('Fond de carte').selectOption('OpenStreetMap')
+    await page.getByText('Le fond de carte ne se charge pas').waitFor()
+    assert.equal(await reperes.count(), 7, 'les repères restent sans réseau')
+    await vue('fond-absent')
+    const source = await page.locator('.leaflet-control-attribution').textContent()
+    if (source !== '© OpenStreetMap') erreurs.push(`mention de source : ${source}`)
+    reseauCoupe = false
+    await page.getByLabel('Fond de carte').selectOption('Plan IGN')
+    await page.getByText('Le fond de carte ne se charge pas').waitFor({ state: 'detached' })
 
     assert.deepEqual(erreurs, [], 'aucune erreur dans le navigateur')
     console.log(`${width} px : parcours complet`)

@@ -1,21 +1,38 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, ChevronRight } from 'lucide-react'
-import { Badge, Champ, Fenetre, Panneau, Vide, kg, nomCommerce, nomRefuge, pluriel, useApp } from './commun.tsx'
+import { ArrowLeft, ChevronRight, List, Map } from 'lucide-react'
+import { Badge, Champ, Fenetre, Panneau, Vide, altitude, kg, nomCommerce, nomRefuge, pluriel, useApp } from './commun.tsx'
+import { Carte } from './carte.tsx'
 import { ajouterJours, jourCourt, jourLong } from './jours.ts'
 import { aConfirmer, aMonter, annoncer, confirmer, marquerLues, passageDuJour, personnesLe, produitsDe, renoncer } from './regles.ts'
 import type { Besoin, Notification, Passage, Store } from './types.ts'
 
-const altitude = (m: number) => `${m.toLocaleString('fr-FR')} m`
 const lieuxDeRetrait = (s: Store, produits: Besoin[]) =>
   [...new Set(produits.map((b) => b.commerceId))].map((id) => nomCommerce(s, id)).join(' et ')
 
 export function Refuges() {
+  const { vueRefuges, setVueRefuges } = useApp()
+  return (
+    <>
+      <Panneau>Refuges</Panneau>
+      <div className="vues" role="group" aria-label="Affichage">
+        <button aria-pressed={vueRefuges === 'carte'} onClick={() => setVueRefuges('carte')}>
+          <Map aria-hidden /> Carte
+        </button>
+        <button aria-pressed={vueRefuges === 'liste'} onClick={() => setVueRefuges('liste')}>
+          <List aria-hidden /> Liste
+        </button>
+      </div>
+      {vueRefuges === 'carte' ? <Carte /> : <ListeRefuges />}
+    </>
+  )
+}
+
+function ListeRefuges() {
   const { s, aller } = useApp()
   const massifs = [...new Set(s.refuges.map((r) => r.massif))]
   const semaine = Array.from({ length: 7 }, (_, i) => ajouterJours(s.jour, i))
   return (
     <>
-      <Panneau>Refuges</Panneau>
       {massifs.map((massif) => (
         <section key={massif}>
           <h2>{massif}</h2>

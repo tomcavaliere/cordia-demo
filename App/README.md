@@ -24,4 +24,5 @@ Ouvrir l'adresse affichée, puis choisir un rôle.
 - `src/regles.ts` : règles métier, sans interface
 - `src/donnees.ts` : données fictives
 - `src/gardien.tsx`, `src/commercant.tsx`, `src/randonneur.tsx` : écrans de chaque rôle
+- `src/carte.tsx` : carte des refuges (Leaflet). Les fonds IGN et OpenStreetMap demandent une connexion.
 - `src/index.css` : couleurs et styles, d'après `../DESIGN.md`

@@ -13,8 +13,8 @@ function base(): Store {
     jour: J,
     jourReel: J,
     refuges: [
-      { id: 'lac', nom: 'Refuge du Lac', massif: 'Belledonne', altitude: 2000 },
-      { id: 'col', nom: 'Refuge du Col', massif: 'Vanoise', altitude: 2400 },
+      { id: 'lac', nom: 'Refuge du Lac', massif: 'Belledonne', altitude: 2000, latitude: 45, longitude: 6.12 },
+      { id: 'col', nom: 'Refuge du Col', massif: 'Vanoise', altitude: 2400, latitude: 45.1, longitude: 6 },
     ],
     commerces: [{ id: 'epicerie', nom: 'Épicerie', refugeIds: ['lac'] }],
     users: [
@@ -305,4 +305,16 @@ test('les données de démo offrent les scénarios prévus', () => {
   s = r.jourSuivant(s)
   assert.equal(notifs(s, hugo.id, 'annule').length, 1)
   assert.equal(notifs(s, lea.id, 'dispo').length, avant + 1)
+})
+
+test('le refuge le plus proche tient compte du resserrement des longitudes', () => {
+  const { refuges } = base()
+  assert.equal(r.plusProche(refuges, { latitude: 45, longitude: 6 }).id, 'lac')
+  assert.equal(r.plusProche(refuges, { latitude: 45.2, longitude: 6 }).id, 'col')
+})
+
+test('chaque refuge de démo est placé dans les Alpes du Nord', () => {
+  for (const { nom, latitude, longitude } of donneesDemo(J).refuges) {
+    assert.ok(latitude > 44.7 && latitude < 45.6 && longitude > 5.7 && longitude < 7, nom)
+  }
 })

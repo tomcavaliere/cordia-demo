@@ -109,6 +109,14 @@ Le roadbook utilise aussi une police à empattements pour ses textes longs. L'ap
 - **Icônes** : Lucide, trait simple, accompagnées d'un libellé sauf évidence (fermer).
 - **Logo** : sur fond blanc, sans recoloration ni déformation, avec une marge au moins égale à la largeur du « o ».
 
+### La carte des refuges
+
+- Repère rond avec une maison : marine plein s'il y a des produits à monter, blanc bordé de marine sinon.
+- Pastille jaune sur le repère : nombre de produits à monter.
+- Refuge choisi : anneau `--bleu`. Son résumé s'affiche sous la carte, visible sans défiler.
+- Position du randonneur : point `--bleu` avec le mot « Vous », affiché seulement à sa demande.
+- Mention de source du fond toujours visible.
+
 ### États à prévoir sur chaque écran
 
 - **Vide** : dire ce qui apparaîtra ici et proposer l'action utile.

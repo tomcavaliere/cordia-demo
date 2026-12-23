@@ -1,6 +1,6 @@
 import { useEffect, useState, type ComponentType } from 'react'
 import { Bell, CalendarDays, ClipboardCheck, House, LogOut, Mountain, PackageCheck, ReceiptEuro, Route, type LucideIcon } from 'lucide-react'
-import { AppContexte, kg, nomRefuge, pluriel, type Page } from './commun.tsx'
+import { AppContexte, kg, nomRefuge, pluriel, type Page, type VueRefuges } from './commun.tsx'
 import { Accueil } from './accueil.tsx'
 import { donneesDemo } from './donnees.ts'
 import { Besoins, Facture, Passages } from './gardien.tsx'
@@ -34,6 +34,7 @@ export function App() {
   const [moiId, setMoiId] = useState<string | null>(null)
   const [page, setPage] = useState<Page>({ nom: '' })
   const [message, setMessage] = useState('')
+  const [vueRefuges, setVueRefuges] = useState<VueRefuges>('carte')
   const moi = s.users.find((u) => u.id === moiId)
 
   useEffect(() => {
@@ -49,6 +50,7 @@ export function App() {
   const entrer = (etat: Store, user: User) => {
     setS(etat)
     setMoiId(user.id)
+    setVueRefuges('carte')
     aller({ nom: MENU[user.role][0].nom })
   }
 
@@ -63,7 +65,7 @@ export function App() {
   const lieu = moi.role === 'gardien' ? nomRefuge(s, moi.refugeId!) : moi.role === 'commercant' ? 'Commerce' : 'Randonneur'
 
   return (
-    <AppContexte value={{ s, moi, agir, aller }}>
+    <AppContexte value={{ s, moi, agir, aller, vueRefuges, setVueRefuges }}>
       <div className="cadre">
         <div className="barre">
           <img className="logo" src="./logo.png" alt="CordiA" width="876" height="243" />

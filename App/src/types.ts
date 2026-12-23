@@ -1,7 +1,8 @@
 export type Role = 'gardien' | 'commercant' | 'randonneur'
 export type Statut = 'valider' | 'disponible' | 'pris' | 'montee' | 'livre' | 'indisponible' | 'perdu'
 
-export type Refuge = { id: string; nom: string; massif: string; altitude: number }
+export type Position = { latitude: number; longitude: number }
+export type Refuge = Position & { id: string; nom: string; massif: string; altitude: number }
 export type Commerce = { id: string; nom: string; refugeIds: string[] }
 
 export type User = {
