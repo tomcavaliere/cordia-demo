@@ -1,0 +1,27 @@
+# CordiA, démo
+
+Démo cliquable, sans serveur. Comptes, refuges, commerces et données sont fictifs. Recharger la page remet la démo à zéro.
+
+## Lancer
+
+```bash
+npm install
+npm run dev
+```
+
+Ouvrir l'adresse affichée, puis choisir un rôle.
+
+## Vérifier
+
+| Commande | Effet |
+| --- | --- |
+| `npm test` | Teste les règles métier |
+| `npm run build` | Vérifie les types et construit `dist/` |
+| `npm run parcours` | Suit un besoin à travers les trois rôles, à 390 px et 1366 px, et enregistre les captures dans `captures/`. Google Chrome doit être installé. |
+
+## Se repérer
+
+- `src/regles.ts` : règles métier, sans interface
+- `src/donnees.ts` : données fictives
+- `src/gardien.tsx`, `src/commercant.tsx`, `src/randonneur.tsx` : écrans de chaque rôle
+- `src/index.css` : couleurs et styles, d'après `../DESIGN.md`
