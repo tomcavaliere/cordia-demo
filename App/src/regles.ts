@@ -1,5 +1,5 @@
-import type { Besoin, Notification, Passage, Position, Refuge, Store, User } from './types.ts'
-import { ajouterJours, ecartJours } from './jours.ts'
+import type { Besoin, Notification, Page, Passage, Position, Refuge, Store, User } from './types.ts'
+import { ajouterJours, ecartJours, jourCourt } from './jours.ts'
 
 /* Chaque action reçoit l'état et en rend un nouveau. Une action hors de son étape ne change rien. */
 
@@ -47,6 +47,25 @@ export type NouveauBesoin = Pick<Besoin, 'refugeId' | 'commerceId' | 'produit' |
 export const publier = (s: Store, besoin: NouveauBesoin) =>
   changer(s, (c) => {
     c.besoins.push({ ...besoin, id: nouvelId(), publieLe: c.jour, statut: 'valider' })
+  })
+
+/** Le gardien corrige un besoin tant que le commerçant n'a pas répondu. */
+export const modifier = (s: Store, id: string, besoin: NouveauBesoin) =>
+  changer(s, (c) => {
+    const b = besoinDe(c, id)
+    if (b?.statut === 'valider') Object.assign(b, besoin)
+  })
+
+/** Tant qu'aucun randonneur ne s'est engagé. */
+export const peutEtreSupprime = (s: Store, b: Besoin) =>
+  (b.statut === 'valider' || b.statut === 'disponible') && !dansLePasse(s, b)
+
+export const supprimer = (s: Store, id: string) =>
+  changer(s, (c) => {
+    const b = besoinDe(c, id)
+    if (!b || !peutEtreSupprime(c, b)) return
+    c.besoins = c.besoins.filter((x) => x !== b)
+    c.notifications = c.notifications.filter((n) => n.besoinId !== id)
   })
 
 export const peutQuitterLaListe = (s: Store, b: Besoin) =>
@@ -173,7 +192,44 @@ export const planifier = (s: Store) =>
   })
 
 export const jourSuivant = (s: Store) => planifier({ ...s, jour: ajouterJours(s.jour, 1) })
-export const revenir = (s: Store): Store => ({ ...s, jour: s.jourReel })
+export const revenir = (s: Store): Store => ({ ...s, jour: s.premierJour })
+
+/** Ce que « Jour suivant » a changé, sans nommer de randonneur. */
+export function resumeDuJour(avant: Store, apres: Store) {
+  const annules = apres.passages.filter((p, i) => p.annule && !avant.passages[i].annule).length
+  const rappels = apres.passages.filter((p, i) => p.rappelLe && !avant.passages[i].rappelLe).length
+  const noms = (garder: (b: Besoin, ancien: Besoin) => boolean) =>
+    apres.besoins.filter((b, i) => garder(b, avant.besoins[i])).map((b) => b.produit).join(', ')
+  const proposes = noms((b, ancien) => b.statut === 'disponible' && ancien.statut === 'pris' && !dansLePasse(apres, b))
+  const depasses = noms((b, ancien) => ['valider', 'disponible'].includes(b.statut) && dansLePasse(apres, b) && !dansLePasse(avant, ancien))
+  const faits = [
+    annules && `${annules} ${annules > 1 ? 'engagements annulés' : 'engagement annulé'} faute de confirmation.`,
+    proposes && `De nouveau à monter : ${proposes}.`,
+    depasses && `Date limite dépassée : ${depasses}.`,
+    rappels && `${rappels} ${rappels > 1 ? 'rappels envoyés' : 'rappel envoyé'}.`,
+  ].filter(Boolean)
+  return `${jourCourt(apres.jour)} : ${faits.join(' ') || 'rien de nouveau.'}`
+}
+
+/* Relais de la démo */
+
+/** Prochain passage du randonneur où il peut monter ce produit. */
+export const passagePour = (s: Store, userId: string, b: Besoin) =>
+  s.passages.find((p) => p.userId === userId && p.refugeId === b.refugeId && !p.annule && p.jour >= s.jour && p.jour <= b.limite)
+
+/** Compte et page où le produit passe à l'étape suivante. */
+export function relais(s: Store, besoinId: string): { user: User; page: Page } | null {
+  const b = besoinDe(s, besoinId)
+  if (!b) return null
+  const vers = (user: User | undefined, page: (user: User) => Page) => (user ? { user, page: page(user) } : null)
+  const commerce = s.users.find((u) => u.commerceId === b.commerceId)
+  if (b.statut === 'valider') return vers(commerce, () => ({ nom: 'demandes' }))
+  if (b.statut === 'pris') return vers(commerce, () => ({ nom: 'retraits' }))
+  if (b.statut === 'montee') return vers(s.users.find((u) => u.role === 'gardien' && u.refugeId === b.refugeId), () => ({ nom: 'besoins' }))
+  if (b.statut === 'disponible')
+    return vers(s.users.find((u) => u.role === 'randonneur'), (u) => ({ nom: 'refuge', refugeId: b.refugeId, jour: passagePour(s, u.id, b)?.jour }))
+  return null
+}
 
 /* Comptes */
 
@@ -213,9 +269,13 @@ export function plusProche(refuges: Refuge[], p: Position) {
 
 const somme = (besoins: Besoin[]) => besoins.reduce((t, b) => t + (b.prix ?? 0), 0)
 
-export function facture(s: Store, refugeId: string) {
+/** Mois AAAA-MM qui ont des retraits, et le mois en cours, du plus récent au plus ancien. */
+export const moisFactures = (s: Store, refugeId: string) =>
+  [...new Set([s.jour, ...s.besoins.filter((b) => b.refugeId === refugeId).flatMap((b) => b.retireLe ?? [])].map((x) => x.slice(0, 7)))].sort().reverse()
+
+export function facture(s: Store, refugeId: string, mois = s.jour.slice(0, 7)) {
   const lignes = s.besoins
-    .filter((b) => b.refugeId === refugeId && b.retireLe?.slice(0, 7) === s.jour.slice(0, 7))
+    .filter((b) => b.refugeId === refugeId && b.retireLe?.slice(0, 7) === mois)
     .sort((a, b) => a.retireLe!.localeCompare(b.retireLe!))
   return {
     lignes,

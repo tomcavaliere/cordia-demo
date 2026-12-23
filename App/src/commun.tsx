@@ -1,8 +1,6 @@
 import { createContext, useContext, useEffect, useId, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
-import type { Statut, Store, User } from './types.ts'
-
-export type Page = { nom: string; refugeId?: string; jour?: string }
+import type { Page, Statut, Store, User } from './types.ts'
 
 export type VueRefuges = 'carte' | 'liste'
 

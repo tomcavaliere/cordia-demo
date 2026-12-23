@@ -1,6 +1,8 @@
 export type Role = 'gardien' | 'commercant' | 'randonneur'
 export type Statut = 'valider' | 'disponible' | 'pris' | 'montee' | 'livre' | 'indisponible' | 'perdu'
 
+export type Page = { nom: string; refugeId?: string; jour?: string }
+
 export type Position = { latitude: number; longitude: number }
 export type Refuge = Position & { id: string; nom: string; massif: string; altitude: number }
 export type Commerce = { id: string; nom: string; refugeIds: string[] }
@@ -59,7 +61,8 @@ export type Notification = {
 
 export type Store = {
   jour: string
-  jourReel: string
+  /** Jour où la démo commence. */
+  premierJour: string
   refuges: Refuge[]
   commerces: Commerce[]
   users: User[]

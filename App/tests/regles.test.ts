@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as r from '../src/regles.ts'
-import { donneesDemo } from '../src/donnees.ts'
+import { PREMIER_JOUR, donneesDemo } from '../src/donnees.ts'
 import { ajouterJours } from '../src/jours.ts'
 import type { Store } from '../src/types.ts'
 
@@ -11,7 +11,7 @@ const j = (n: number) => ajouterJours(J, n)
 function base(): Store {
   return {
     jour: J,
-    jourReel: J,
+    premierJour: J,
     refuges: [
       { id: 'lac', nom: 'Refuge du Lac', massif: 'Belledonne', altitude: 2000, latitude: 45, longitude: 6.12 },
       { id: 'col', nom: 'Refuge du Col', massif: 'Vanoise', altitude: 2400, latitude: 45.1, longitude: 6 },
@@ -295,7 +295,7 @@ test('créer un compte commerçant crée aussi son commerce', () => {
 
 test('les données de démo offrent les scénarios prévus', () => {
   let s = donneesDemo(J)
-  assert.deepEqual([s.refuges.length, s.commerces.length, s.besoins.length, s.passages.length], [7, 3, 14, 10])
+  assert.deepEqual([s.refuges.length, s.commerces.length, s.besoins.length, s.passages.length], [7, 3, 16, 11])
   const lea = s.users.find((u) => u.nom === 'Léa Martin')!
   const hugo = s.users.find((u) => u.nom === 'Hugo Bernard')!
   assert.equal(notifs(s, lea.id, 'rappel').length, 1)
@@ -317,4 +317,72 @@ test('chaque refuge de démo est placé dans les Alpes du Nord', () => {
   for (const { nom, latitude, longitude } of donneesDemo(J).refuges) {
     assert.ok(latitude > 44.7 && latitude < 45.6 && longitude > 5.7 && longitude < 7, nom)
   }
+})
+
+test('un besoin se modifie tant que le commerçant n’a pas répondu', () => {
+  const p = publie()
+  const change = { ...farine, quantite: '3 kg', poids: 3 }
+  assert.equal(besoin(r.modifier(p.s, p.id, change), p.id).quantite, '3 kg')
+  const s = r.valider(p.s, p.id, 450)
+  assert.equal(besoin(r.modifier(s, p.id, change), p.id).quantite, '2 kg')
+})
+
+test('un besoin se supprime tant qu’aucun randonneur ne s’est engagé, sans laisser de trace', () => {
+  const d = disponible(annonce(base(), 'hugo', 3))
+  assert.equal(notifs(d.s, 'hugo', 'dispo').length, 1)
+  const s = r.supprimer(d.s, d.id)
+  assert.equal(s.besoins.length, 0)
+  assert.equal(s.notifications.length, 0)
+  assert.equal(r.bilanCommerce(s, 'epicerie').recues, 0)
+  assert.equal(r.supprimer(annonce(d.s, 'lea', 1, [d.id]), d.id).besoins.length, 1)
+})
+
+test('la facture d’un mois passé reste consultable, et le mois en cours est toujours proposé', () => {
+  const d = disponible()
+  const s = { ...r.confirmerRetrait(annonce(d.s, 'lea', 1, [d.id]), d.id), jour: '2027-08-01' }
+  assert.deepEqual(r.moisFactures(s, 'lac'), ['2027-08', '2027-07'])
+  assert.equal(r.facture(s, 'lac').total, 0)
+  assert.equal(r.facture(s, 'lac', '2027-07').total, 450)
+  assert.deepEqual(r.moisFactures(base(), 'lac'), ['2027-07'])
+})
+
+test('le relais mène au compte et à la page de l’étape suivante', () => {
+  const vers = (s: Store, id: string) => {
+    const x = r.relais(s, id)
+    return x && [x.user.id, x.page]
+  }
+  const p = publie()
+  assert.deepEqual(vers(p.s, p.id), ['c', { nom: 'demandes' }])
+  let s = r.valider(p.s, p.id, 450)
+  assert.deepEqual(vers(s, p.id), ['lea', { nom: 'refuge', refugeId: 'lac', jour: undefined }])
+  assert.deepEqual(vers(annonce(s, 'lea', 4), p.id), ['lea', { nom: 'refuge', refugeId: 'lac', jour: j(4) }])
+  s = annonce(s, 'lea', 1, [p.id])
+  assert.deepEqual(vers(s, p.id), ['c', { nom: 'retraits' }])
+  s = r.confirmerRetrait(s, p.id)
+  assert.deepEqual(vers(s, p.id), ['g', { nom: 'besoins' }])
+  assert.equal(vers({ ...s, users: s.users.filter((u) => u.id !== 'g') }, p.id), null)
+  assert.equal(vers(r.confirmerReception(s, p.id), p.id), null)
+})
+
+test('le résumé du jour dit ce qui a changé, sans nom de randonneur', () => {
+  const d = disponible()
+  const e = disponible(d.s, { produit: 'Sel', limite: j(2) })
+  let s = annonce(e.s, 'lea', 3, [d.id])
+  const suivant = () => { const avant = s; s = r.jourSuivant(s); return r.resumeDuJour(avant, s) }
+  assert.equal(suivant(), 'mar. 6 juil. : 1 rappel envoyé.')
+  assert.equal(suivant(), 'mer. 7 juil. : rien de nouveau.')
+  assert.equal(suivant(), 'jeu. 8 juil. : 1 engagement annulé faute de confirmation. De nouveau à monter : Farine. Date limite dépassée : Sel.')
+})
+
+test('dans la démo, chaque produit à monter peut aller jusqu’à « livré »', () => {
+  const depart = donneesDemo(PREMIER_JOUR)
+  for (const { id } of depart.besoins.filter((b) => b.statut === 'disponible' || b.statut === 'valider')) {
+    let s = depart
+    if (besoin(s, id).statut === 'valider') { assert.ok(r.relais(s, id), id); s = r.valider(s, id, 500) }
+    s = r.annoncer(s, { userId: 'lea', refugeId: besoin(s, id).refugeId, jour: PREMIER_JOUR, personnes: 1, besoinIds: [id] })
+    assert.equal(r.relais(s, id)?.user.role, 'commercant', id)
+    s = r.confirmerRetrait(s, id)
+    assert.equal(r.relais(s, id)?.user.role, 'gardien', id)
+  }
+  assert.deepEqual(r.moisFactures(depart, 'lac-noir'), ['2027-07', '2027-06'])
 })

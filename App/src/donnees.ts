@@ -1,6 +1,9 @@
 import type { Besoin, Passage, Store } from './types.ts'
 import { ajouterJours } from './jours.ts'
 
+/** La démo se joue pendant l'été du pilote. */
+export const PREMIER_JOUR = '2027-07-07'
+
 /** Données fictives, calculées à partir du jour donné. */
 export function donneesDemo(jour: string): Store {
   const j = (n: number) => ajouterJours(jour, n)
@@ -17,7 +20,7 @@ export function donneesDemo(jour: string): Store {
 
   return {
     jour,
-    jourReel: jour,
+    premierJour: jour,
     // Refuges fictifs, posés à un endroit du massif qui a à peu près cette altitude.
     refuges: [
       { id: 'lac-noir', nom: 'Refuge du Lac Noir', massif: 'Belledonne', altitude: 2150, latitude: 45.125, longitude: 5.91 },
@@ -39,6 +42,10 @@ export function donneesDemo(jour: string): Store {
       { id: 'lea', nom: 'Léa Martin', email: 'lea@randonnee.demo', role: 'randonneur' },
       { id: 'epicerie', nom: 'Épicerie de la vallée', email: 'contact@epicerie.demo', role: 'commercant', commerceId: 'epicerie' },
       { id: 'paul', nom: 'Paul Girard', email: 'paul@aiguille-rousse.demo', role: 'gardien', refugeId: 'aiguille-rousse' },
+      { id: 'magasin', nom: 'Magasin du bourg', email: 'contact@magasin.demo', role: 'commercant', commerceId: 'magasin' },
+      { id: 'claire', nom: 'Claire Vidal', email: 'claire@combe-grise.demo', role: 'gardien', refugeId: 'combe-grise' },
+      { id: 'denis', nom: 'Denis Perrin', email: 'denis@hauts-paturages.demo', role: 'gardien', refugeId: 'hauts-paturages' },
+      { id: 'sophie', nom: 'Sophie Lacroix', email: 'sophie@vallon-clair.demo', role: 'gardien', refugeId: 'vallon-clair' },
       // Autres randonneurs, présents dans les données mais pas proposés à la connexion.
       { id: 'hugo', nom: 'Hugo Bernard', email: 'hugo@randonnee.demo', role: 'randonneur' },
       { id: 'nina', nom: 'Nina Roche', email: 'nina@randonnee.demo', role: 'randonneur' },
@@ -54,6 +61,8 @@ export function donneesDemo(jour: string): Store {
       besoin('croissants', 'lac-noir', 'boulangerie', 'Croissants', '20 pièces', 1.4, [-5, 6], { statut: 'pris', prix: 2400, passageId: 'p-hugo' }),
       besoin('pain', 'lac-noir', 'boulangerie', 'Pain de campagne', '3 pièces', 3, [-6, 2], { statut: 'montee', prix: 1560, passageId: 'p-nina', retireLe: j(0) }),
       besoin('confiture', 'lac-noir', 'epicerie', 'Confiture de myrtilles', '4 pots', 1.6, [-9, 0], { statut: 'livre', prix: 1880, passageId: 'p-lea-avant', retireLe: j(-2), livreLe: j(-2) }),
+      besoin('miel', 'lac-noir', 'epicerie', 'Miel de montagne', '4 pots', 2.2, [-28, -18], { statut: 'livre', prix: 3200, passageId: 'p-karim-juin', retireLe: j(-20), livreLe: j(-20) }),
+      besoin('pain-epices', 'lac-noir', 'boulangerie', 'Pain d’épices', '3 pièces', 1.5, [-27, -18], { statut: 'livre', prix: 1950, passageId: 'p-karim-juin', retireLe: j(-20), livreLe: j(-20) }),
       besoin('huile', 'lac-noir', 'epicerie', 'Huile de noix', '2 bouteilles', 1.8, [-4, 6], { statut: 'indisponible' }),
       besoin('soupe', 'combe-grise', 'epicerie', 'Soupe en brique', '6 briques', 6, [-2, 8], { statut: 'disponible', prix: 1410 }),
       besoin('riz', 'hauts-paturages', 'epicerie', 'Riz', '3 kg', 3, [-1, 12], { statut: 'disponible', prix: 960 }),
@@ -62,6 +71,7 @@ export function donneesDemo(jour: string): Store {
       besoin('the', 'vallon-clair', 'magasin', 'Thé noir', '5 boîtes', 0.8, [-2, 11], { statut: 'disponible', prix: 1650 }),
     ],
     passages: [
+      passage('p-karim-juin', 'karim', 'lac-noir', -20, 2, { porteur: true, confirme: true }),
       passage('p-lea-avant', 'lea', 'lac-noir', -2, 2, { porteur: true, confirme: true }),
       passage('p-nina', 'nina', 'lac-noir', 0, 2, { porteur: true, confirme: true }),
       passage('p-hugo', 'hugo', 'lac-noir', 1, 1, { porteur: true, rappelLe: j(-1) }),

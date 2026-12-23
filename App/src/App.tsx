@@ -1,14 +1,14 @@
 import { useEffect, useState, type ComponentType } from 'react'
 import { Bell, CalendarDays, ClipboardCheck, House, LogOut, Mountain, PackageCheck, ReceiptEuro, Route, type LucideIcon } from 'lucide-react'
-import { AppContexte, kg, nomRefuge, pluriel, type Page, type VueRefuges } from './commun.tsx'
+import { AppContexte, kg, nomRefuge, pluriel, type VueRefuges } from './commun.tsx'
 import { Accueil } from './accueil.tsx'
-import { donneesDemo } from './donnees.ts'
+import { PREMIER_JOUR, donneesDemo } from './donnees.ts'
 import { Besoins, Facture, Passages } from './gardien.tsx'
 import { Demandes, Retraits } from './commercant.tsx'
 import { FicheRefuge, MesPassages, Notifications, Refuges } from './randonneur.tsx'
-import { aujourdhui, jourCourt } from './jours.ts'
+import { jourCourt } from './jours.ts'
 import { aConfirmer, bilanCommerce, bilanLivraisons, jourSuivant, revenir } from './regles.ts'
-import type { Role, Store, User } from './types.ts'
+import type { Page, Role, Store, User } from './types.ts'
 
 type Entree = { nom: string; libelle: string; icone: LucideIcon; ecran: ComponentType; aFaire?: (s: Store, moi: User) => number }
 
@@ -30,7 +30,7 @@ const MENU: Record<Role, Entree[]> = {
 }
 
 export function App() {
-  const [s, setS] = useState(() => donneesDemo(aujourdhui()))
+  const [s, setS] = useState(() => donneesDemo(PREMIER_JOUR))
   const [moiId, setMoiId] = useState<string | null>(null)
   const [page, setPage] = useState<Page>({ nom: '' })
   const [message, setMessage] = useState('')
@@ -73,7 +73,7 @@ export function App() {
             <span>
               Jour simulé : <strong>{jourCourt(s.jour)}</strong>
             </span>
-            {s.jour !== s.jourReel && (
+            {s.jour !== s.premierJour && (
               <button className="discret" onClick={() => agir(revenir)}>
                 Revenir à aujourd’hui
               </button>
