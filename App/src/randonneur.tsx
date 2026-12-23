@@ -164,7 +164,7 @@ export function FicheRefuge({ refugeId, jour: jourVoulu }: { refugeId?: string; 
                 : undefined
             }
           >
-            {(a) => <input {...a} type="date" min={s.jour} value={jour} onChange={(e) => choisirJour(e.target.value)} />}
+            {(a) => <input {...a} type="date" data-vide={!jour || undefined} min={s.jour} value={jour} onChange={(e) => choisirJour(e.target.value)} />}
           </Champ>
           <Champ libelle="Nombre de personnes">
             {(a) => (
@@ -280,7 +280,12 @@ export function MesPassages() {
     <>
       <Panneau>Mes passages</Panneau>
       {aVenir.length ? (
-        aVenir.map((p) => <CartePassage key={p.id} p={p} />)
+        <>
+          <h2 className="lecteur">À venir</h2>
+          {aVenir.map((p) => (
+            <CartePassage key={p.id} p={p} />
+          ))}
+        </>
       ) : (
         <>
           <Vide>Aucun passage à venir.</Vide>

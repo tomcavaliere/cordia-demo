@@ -257,7 +257,7 @@ function Publication({ b, fermer }: { b?: Besoin; fermer: () => void }) {
           erreur={erreurs.limite}
           aide={f.limite >= s.jour ? `${pluriel(passants, 'personne annoncée', 'personnes annoncées')} d’ici là` : undefined}
         >
-          {(a) => <input {...a} type="date" min={s.jour} value={f.limite} onChange={maj('limite')} />}
+          {(a) => <input {...a} type="date" data-vide={!f.limite || undefined} min={s.jour} value={f.limite} onChange={maj('limite')} />}
         </Champ>
         <button className="principal">{b ? 'Enregistrer' : 'Publier le besoin'}</button>
       </form>
@@ -300,13 +300,12 @@ export function Passages() {
                       key={x}
                       className={x === s.jour ? 'case aujourdhui' : 'case'}
                       aria-pressed={x === jour}
-                      aria-label={`${jourLong(x)}, ${pluriel(n, 'personne')}`}
                       onClick={() => setChoisi(x)}
                     >
                       <span>
                         {jourCourt(x).slice(0, 3)} {numero(x)} <i>{moisCourt(x)}</i>
                       </span>
-                      <b>{n > 0 && <>{n} <i>pers.</i></>}</b>
+                      <b>{n > 0 ? <>{n} <i>pers.</i></> : <span className="lecteur">0 pers.</span>}</b>
                     </button>
                   )
                 })}

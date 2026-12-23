@@ -80,11 +80,12 @@ export function App() {
   return (
     <AppContexte value={{ s, moi, agir, aller, vueRefuges, setVueRefuges }}>
       <div className="cadre">
-        <div className="barre">
+        <header className="barre">
           <img className="logo" src="./logo.png" alt="CordiA" width="876" height="243" />
           <div className="jour">
             <span>
-              Jour simulé : <strong>{jourCourt(s.jour)}</strong>
+              <span className="prefixe">Jour simulé : </span>
+              <strong>{jourCourt(s.jour)}</strong>
             </span>
             {s.jour !== s.premierJour && (
               <button className="discret" onClick={() => agir(revenir, 'Retour au premier jour')}>
@@ -104,7 +105,7 @@ export function App() {
               <ArrowLeftRight aria-hidden /> Changer de rôle
             </button>
           </div>
-        </div>
+        </header>
 
         <aside className="cote">
           <nav aria-label="Menu principal">

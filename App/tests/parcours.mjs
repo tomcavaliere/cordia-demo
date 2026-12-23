@@ -1,15 +1,16 @@
 // Suit un besoin de la publication à la livraison, à travers les trois rôles, sur téléphone et ordinateur.
 import assert from 'node:assert/strict'
-import { chromium } from 'playwright'
+import { chromium, webkit } from 'playwright'
 import { build, preview } from 'vite'
 
 await build({ logLevel: 'error' })
 const serveur = await preview({ preview: { port: 4199 }, logLevel: 'error' })
 const url = serveur.resolvedUrls.local[0]
 const navigateur = await chromium.launch({ channel: 'chrome' })
+const safari = await webkit.launch()
 
 try {
-  await Promise.all([360, 390, 1366].map(async (width) => {
+  await Promise.all([carteAuDoigt(), dateVide(), texteAgrandi(), nomsEtStructure(), ...[360, 390, 1366].map(async (width) => {
     const page = await navigateur.newPage({
       viewport: { width, height: 800 }, locale: 'fr-FR',
       permissions: ['geolocation'], geolocation: { latitude: 45.19, longitude: 5.72 },
@@ -326,7 +327,7 @@ try {
 
     // Passages, facture de juin, jour suivant
     await menu(/Passages/)
-    for (const nom of [/^dimanche 11 juillet/, /^vendredi 16 juillet/, /^dimanche 25 juillet/]) {
+    for (const nom of [/^dim 11 juil/, /^ven 16 juil/, /^dim 25 juil/]) {
       await bouton(nom).click()
       await page.waitForTimeout(50)
       assert.ok(await aLEcran(page.locator('.detail h2')), `détail du jour à l’écran : ${nom}`)
@@ -351,8 +352,139 @@ try {
     assert.deepEqual(erreurs, [], 'aucune erreur dans le navigateur')
     console.log(`${width} px : parcours complet`)
     await page.close()
-  }))
+  })])
 } finally {
   await navigateur.close()
+  await safari.close()
   await new Promise((fin) => serveur.httpServer.close(fin))
+}
+
+async function ouvrir(nav, options, compte) {
+  const page = await nav.newPage({ locale: 'fr-FR', viewport: { width: 390, height: 800 }, ...options })
+  page.setDefaultTimeout(5000)
+  await page.route(/data\.geopf\.fr|tile\.openstreetmap\.org/, (r) => r.fulfill({ path: 'public/icone.png' }))
+  await page.goto(url)
+  await page.getByRole('button', { name: compte }).click()
+  return page
+}
+
+// Un doigt fait défiler la page, deux doigts déplacent la carte, la souris la déplace toujours.
+async function carteAuDoigt() {
+  for (const viewport of [{ width: 390, height: 800 }, { width: 844, height: 390 }]) {
+    const page = await ouvrir(navigateur, { viewport, hasTouch: true, isMobile: true }, /Léa Martin/)
+    const cdp = await page.context().newCDPSession(page)
+    const aide = page.getByText('Utilisez deux doigts pour déplacer la carte.')
+    const cadre = await page.locator('.carte .fond').boundingBox()
+    if (viewport.height < 800) await page.evaluate((y) => window.scrollTo(0, y), cadre.y - 100)
+    const place = () => page.locator('.carte .repere').first().evaluate((e) => {
+      const [a, b] = [e, document.querySelector('.carte')].map((x) => x.getBoundingClientRect())
+      return [Math.round(a.x - b.x), Math.round(a.y - b.y)]
+    })
+    const [x, y] = [viewport.width / 2, viewport.height < 800 ? 200 : 450]
+    const [avant, haut] = [await place(), await page.evaluate(() => scrollY)]
+    assert.equal(await aide.count(), 0)
+    await cdp.send('Input.synthesizeScrollGesture', { x, y, yDistance: -100, gestureSourceType: 'touch', speed: 600 })
+    await aide.waitFor()
+    assert.ok(await page.evaluate(() => scrollY) > haut + 50, `un doigt sur la carte fait défiler la page (${viewport.width} px)`)
+    assert.deepEqual(await place(), avant, 'un doigt ne déplace pas la carte')
+    await page.screenshot({ path: `captures/doigt-${viewport.width}.png` })
+    await aide.waitFor({ state: 'detached' })
+    const doigts = (type, dx) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: x - 40 + dx, y, id: 0 }, { x: x + 40 + dx, y, id: 1 }] })
+    await doigts('touchStart', 0)
+    for (const dx of [20, 40, 60]) await doigts('touchMove', dx)
+    await page.waitForTimeout(100)
+    await doigts('touchEnd')
+    await page.waitForTimeout(400)
+    assert.ok((await place())[0] > avant[0] + 40, 'deux doigts déplacent la carte')
+    await page.close()
+  }
+  const page = await ouvrir(navigateur, { viewport: { width: 1366, height: 800 } }, /Léa Martin/)
+  const repere = page.locator('.carte .repere').first()
+  const { x } = await repere.boundingBox()
+  const b = await page.locator('.carte .fond').boundingBox()
+  await page.mouse.move(b.x + 400, b.y + 40)
+  await page.mouse.down()
+  await page.mouse.move(b.x + 460, b.y + 40, { steps: 4 })
+  await page.mouse.up()
+  assert.ok((await repere.boundingBox()).x > x + 40, 'la souris déplace la carte')
+  await page.close()
+  console.log('carte au doigt : complet')
+}
+
+// Safari écrit la date réelle dans un champ vide : elle ne doit pas se voir.
+async function dateVide() {
+  for (const compte of [/Marion Faure/, /Léa Martin/]) {
+    const page = await ouvrir(safari, { viewport: { width: 1366, height: 800 } }, compte)
+    if (compte.test('Marion Faure')) await page.getByRole('button', { name: 'Publier un besoin' }).click()
+    else {
+      await page.getByRole('button', { name: 'Refuge du Lac Noir' }).click()
+      await page.getByRole('button', { name: 'Voir le refuge' }).click()
+    }
+    const champ = page.locator('input[type=date]')
+    const image = async () => (await champ.screenshot({ animations: 'disabled' })).toString('base64')
+    await page.waitForTimeout(300)
+    const vide = await image()
+    const style = await page.addStyleTag({ content: 'input::-webkit-datetime-edit { visibility: hidden }' })
+    assert.ok(vide === await image(), 'une date vide a l’air vide')
+    await champ.fill('2027-07-15')
+    const cachee = await image()
+    await style.evaluate((e) => e.remove())
+    assert.ok(cachee !== await image(), 'une date choisie se lit')
+    await page.close()
+  }
+  console.log('date vide : complet')
+}
+
+// Texte à 200 % : rien ne dépasse, les jours ne se chevauchent pas, la barre laisse la place au contenu.
+async function texteAgrandi() {
+  const page = await ouvrir(navigateur, {}, /Marion Faure/)
+  await page.addStyleTag({ content: 'html { font-size: 200% }' })
+  const verifier = async (nom) => {
+    await page.screenshot({ path: `captures/texte200-${nom}.png` })
+    const m = await page.evaluate(() => {
+      const texte = (e) => {
+        const r = document.createRange()
+        r.selectNodeContents(e)
+        // Le mois est masqué sur téléphone.
+        if (e.querySelector('i')) r.setEndBefore(e.querySelector('i'))
+        return r.getBoundingClientRect()
+      }
+      const jours = [...document.querySelectorAll('.case > span')].map(texte)
+      return {
+        depasse: document.documentElement.scrollWidth - innerWidth,
+        barre: document.querySelector('.barre').offsetHeight,
+        menu: [...document.querySelectorAll('.cote nav button > span')].filter((e) => texte(e).right > innerWidth).length,
+        jours: jours.filter((a, i) => jours.some((b, k) => k > i && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)).length,
+        coupes: [...document.querySelectorAll('.duree')].filter((e) => e.scrollHeight > e.clientHeight).length,
+      }
+    })
+    assert.ok(m.barre <= 160, `barre de ${m.barre} px à 200 % : ${nom}`)
+    assert.deepEqual({ ...m, barre: 0 }, { depasse: 0, barre: 0, menu: 0, jours: 0, coupes: 0 }, `texte à 200 % : ${nom}`)
+  }
+  await verifier('besoins')
+  await page.getByRole('button', { name: /Passages/ }).click()
+  await verifier('passages')
+  for (const [compte, nom] of [[/Boulangerie du village/, 'demandes'], [/Léa Martin/, 'refuges']]) {
+    await page.getByRole('button', { name: 'Changer de rôle' }).click()
+    await page.getByRole('button', { name: compte }).click()
+    await verifier(nom)
+  }
+  console.log('texte à 200 % : complet')
+  await page.close()
+}
+
+// Le nom lu d'un jour commence par ce qui est écrit ; la barre est un en-tête ; aucun niveau de titre n'est sauté.
+async function nomsEtStructure() {
+  const page = await ouvrir(navigateur, {}, /Marion Faure/)
+  await page.getByRole('banner').getByRole('button', { name: 'Changer de rôle' }).waitFor()
+  await page.getByRole('button', { name: /Passages/ }).click()
+  await page.getByRole('button', { name: 'mer 7 juil. 2 pers.', exact: true }).waitFor()
+  await page.getByRole('button', { name: 'mar 6 juil. 0 pers.', exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Changer de rôle' }).click()
+  await page.getByRole('button', { name: /Léa Martin/ }).click()
+  await page.getByRole('button', { name: /Mes passages/ }).click()
+  const niveaux = await page.locator('main').locator('h1, h2, h3').evaluateAll((es) => es.map((e) => Number(e.tagName[1])))
+  assert.ok(niveaux.every((n, i) => n <= (niveaux[i - 1] ?? 0) + 1), `niveaux de titre : ${niveaux}`)
+  console.log('noms et structure : complet')
+  await page.close()
 }

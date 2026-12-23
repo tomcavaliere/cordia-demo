@@ -118,6 +118,7 @@ Le roadbook utilise aussi une police à empattements pour ses textes longs. L'ap
 - Commerces du refuge choisi : repère carré crème bordé de `--brun`, avec une boutique et le nom à côté. Affichés seulement après le choix d'un refuge.
 - Position du randonneur : point `--bleu` avec le mot « Vous », affiché seulement à sa demande.
 - Mention de source du fond toujours visible.
+- Sur écran tactile, un doigt fait défiler la page et deux doigts déplacent la carte. Un court message le rappelle quand on glisse un seul doigt sur la carte.
 
 ### États à prévoir sur chaque écran
 

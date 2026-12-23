@@ -19,7 +19,7 @@ La démo commence toujours le mercredi 7 juillet 2027.
 | --- | --- |
 | `npm test` | Teste les règles métier |
 | `npm run build` | Vérifie les types et construit `dist/` |
-| `npm run parcours` | Suit un besoin à travers les trois rôles, à 360, 390 et 1366 px, et enregistre les captures dans `captures/`. Google Chrome doit être installé. |
+| `npm run parcours` | Suit un besoin à travers les trois rôles, à 360, 390 et 1366 px, puis vérifie la carte au doigt, les dates vides sous Safari et le texte à 200 %. Enregistre les captures dans `captures/`. Google Chrome doit être installé, et WebKit avec `npx playwright install webkit`. |
 
 ## Se repérer
 

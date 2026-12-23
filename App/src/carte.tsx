@@ -25,6 +25,9 @@ const lieu = (p: Position): L.LatLngTuple => [p.latitude, p.longitude]
 /** Pendant un zoom animé, Leaflet ignore tout cadrage et échoue si la carte est retirée. Il n'offre pas de méthode publique pour le finir. */
 const finirZoom = (c: L.Map) => (c as unknown as { _onZoomTransitionEnd: () => void })._onZoomTransitionEnd()
 
+/** Au doigt, un glissement fait défiler la page : la carte se déplace à deux doigts, avec le zoom de Leaflet. */
+const auDoigt = matchMedia('(pointer: coarse)').matches
+
 export function Carte() {
   const { s, aller } = useApp()
   const boite = useRef<HTMLDivElement>(null)
@@ -38,6 +41,7 @@ export function Carte() {
   const [fondAbsent, setFondAbsent] = useState(false)
   const [recherche, setRecherche] = useState(false)
   const [etat, setEtat] = useState('')
+  const [aideDoigts, setAideDoigts] = useState(false)
   const choisi = s.refuges.find((r) => r.id === choisiId)
   const massifs = [...new Set(s.refuges.map((r) => r.massif))]
   const n = choisi ? aMonter(s, choisi.id).length : 0
@@ -74,7 +78,7 @@ export function Carte() {
   useEffect(() => {
     const anime = !matchMedia('(prefers-reduced-motion: reduce)').matches
     const c = L.map(boite.current!, {
-      zoomControl: false, maxZoom: 18, zoomAnimation: anime, fadeAnimation: anime, markerZoomAnimation: anime, inertia: anime,
+      zoomControl: false, dragging: !auDoigt, maxZoom: 18, zoomAnimation: anime, fadeAnimation: anime, markerZoomAnimation: anime, inertia: anime,
     })
     carte.current = c
     c.attributionControl.setPrefix(false)
@@ -157,6 +161,12 @@ export function Carte() {
     fiche.current?.scrollIntoView({ block: 'nearest' })
   }, [choisiId])
 
+  useEffect(() => {
+    if (!aideDoigts) return
+    const minuterie = setTimeout(() => setAideDoigts(false), 1500)
+    return () => clearTimeout(minuterie)
+  }, [aideDoigts])
+
   const localiser = () => {
     setRecherche(true)
     setEtat('')
@@ -199,7 +209,14 @@ export function Carte() {
         </select>
       </div>
       <div className="carte" onKeyDown={(e) => e.key === 'Escape' && annuler()}>
-        <div ref={boite} className="fond" role="region" aria-label="Carte des refuges" />
+        <div
+          ref={boite}
+          className="fond"
+          role="region"
+          aria-label="Carte des refuges"
+          onTouchMove={(e) => auDoigt && setAideDoigts(e.touches.length === 1)}
+        />
+        {aideDoigts && <p className="aide-doigts">Utilisez deux doigts pour déplacer la carte.</p>}
         <div className="sur-carte">
           <select aria-label="Fond de carte" value={fond} onChange={(e) => setFond(e.target.value as Fond)}>
             {Object.keys(FONDS).map((nom) => (
