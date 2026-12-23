@@ -21,6 +21,8 @@ La démo commence toujours le mercredi 7 juillet 2027.
 | `npm run build` | Vérifie les types et construit `dist/` |
 | `npm run parcours` | Suit un besoin à travers les trois rôles, à 360, 390 et 1366 px, puis vérifie la carte au doigt, les dates vides sous Safari et le texte à 200 %. Enregistre les captures dans `captures/`. Google Chrome doit être installé, et WebKit avec `npx playwright install webkit`. |
 
+À chaque envoi sur `main`, GitHub lance le parcours et les tests, puis publie la démo seulement si tout passe. En cas d'échec du parcours, les captures sont jointes à l'exécution.
+
 ## Se repérer
 
 - `src/regles.ts` : règles métier, sans interface
