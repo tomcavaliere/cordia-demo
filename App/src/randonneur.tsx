@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ChevronRight, List, Map } from 'lucide-react'
 import { Badge, Champ, Fenetre, Panneau, Vide, altitude, kg, nomCommerce, nomRefuge, pluriel, useApp } from './commun.tsx'
 import { Carte } from './carte.tsx'
 import { ajouterJours, jourCourt, jourLong } from './jours.ts'
-import { aConfirmer, aMonter, annoncer, confirmer, marquerLues, passageDuJour, personnesLe, produitsDe, renoncer } from './regles.ts'
+import { aConfirmer, aMonter, annoncer, confirmer, marquerLues, passageDuJour, passagePour, personnesLe, produitsDe, renoncer } from './regles.ts'
 import type { Besoin, Notification, Passage, Store } from './types.ts'
 
 const lieuxDeRetrait = (s: Store, produits: Besoin[]) =>
@@ -73,6 +73,11 @@ export function FicheRefuge({ refugeId, jour: jourVoulu }: { refugeId?: string; 
   const [erreur, setErreur] = useState<string>()
   const [fait, setFait] = useState<{ jour: string; lieux: string } | null>(null)
 
+  const confirmation = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    confirmation.current?.scrollIntoView({ block: 'nearest' })
+  }, [fait])
+
   const produits = aMonter(s, refuge.id)
   const possible = (b: Besoin) => !jour || b.limite >= jour
   const choisis = produits.filter((b) => coches.includes(b.id) && possible(b))
@@ -89,7 +94,7 @@ export function FicheRefuge({ refugeId, jour: jourVoulu }: { refugeId?: string; 
   const envoyer = () => {
     if (!jour) return setErreur('Choisissez le jour de votre passage.')
     if (jour < s.jour) return setErreur('Choisissez un jour à venir.')
-    agir((x) => annoncer(x, { userId: moi.id, refugeId: refuge.id, jour, personnes, besoinIds: choisis.map((b) => b.id) }), 'Passage annoncé')
+    agir((x) => annoncer(x, { userId: moi.id, refugeId: refuge.id, jour, personnes, besoinIds: choisis.map((b) => b.id) }), 'Passage annoncé', { relais: () => choisis[0]?.id })
     setFait({ jour, lieux: lieuxDeRetrait(s, choisis) })
     setCoches([])
     setJour('')
@@ -105,7 +110,7 @@ export function FicheRefuge({ refugeId, jour: jourVoulu }: { refugeId?: string; 
       <Panneau sous={`${refuge.massif}, ${altitude(refuge.altitude)}`}>{refuge.nom}</Panneau>
 
       {fait && (
-        <div className="encadre" role="status">
+        <div ref={confirmation} className="encadre" role="status">
           <p>
             <strong>Passage annoncé {jourLong(fait.jour)}.</strong>{' '}
             {fait.lieux && `Produits à retirer avant de monter : ${fait.lieux}. `}Merci !
@@ -219,9 +224,8 @@ export function Notifications() {
     const besoin = s.besoins.find((b) => b.id === n.besoinId)
     if (n.type === 'rappel' && passage && aConfirmer(s, passage)) return <Confirmer p={passage} />
     if (besoin && aMonter(s, n.refugeId).includes(besoin)) {
-      const p = s.passages.find((x) => x.userId === moi.id && x.refugeId === n.refugeId && !x.annule && x.jour >= s.jour && x.jour <= besoin.limite)
       return (
-        <button className="secondaire" onClick={() => aller({ nom: 'refuge', refugeId: n.refugeId, jour: p?.jour })}>
+        <button className="secondaire" onClick={() => aller({ nom: 'refuge', refugeId: n.refugeId, jour: passagePour(s, moi.id, besoin)?.jour })}>
           Voir le refuge
         </button>
       )
@@ -261,7 +265,7 @@ function Texte({ n }: { n: Notification }) {
 function Confirmer({ p }: { p: Passage }) {
   const { agir } = useApp()
   return (
-    <button className="principal" onClick={() => agir((x) => confirmer(x, p.id), 'Engagement confirmé')}>
+    <button className="principal" onClick={() => agir((x) => confirmer(x, p.id), 'Engagement confirmé', { relais: (x) => produitsDe(x, p.id).find((b) => b.statut === 'pris')?.id })}>
       Confirmer mon engagement
     </button>
   )

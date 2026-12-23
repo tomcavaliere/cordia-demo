@@ -21,7 +21,7 @@ export function Demandes() {
                 <button className="principal" onClick={() => setATarifer(b)}>
                   Disponible
                 </button>
-                <button className="secondaire" onClick={() => agir((x) => refuser(x, b.id), 'Produit marqué indisponible')}>
+                <button className="secondaire" onClick={() => agir((x) => refuser(x, b.id), 'Produit marqué indisponible', { annulable: true })}>
                   Indisponible
                 </button>
               </div>
@@ -45,7 +45,7 @@ function Prix({ b, fermer }: { b: Besoin; fermer: () => void }) {
     e.preventDefault()
     const prix = lirePrix(texte)
     if (!prix) return setErreur('Saisissez un prix en euros, par exemple 12,50.')
-    agir((x) => valider(x, b.id, prix), 'Produit disponible')
+    agir((x) => valider(x, b.id, prix), 'Produit disponible', { relais: () => b.id })
     fermer()
   }
 
@@ -89,7 +89,7 @@ export function Retraits() {
                     <Produit b={b} />
                     <Badge statut={b.statut} />
                     {b.statut === 'pris' && (
-                      <button className="principal" onClick={() => agir((x) => confirmerRetrait(x, b.id), 'Retrait confirmé')}>
+                      <button className="principal" onClick={() => agir((x) => confirmerRetrait(x, b.id), 'Retrait confirmé', { relais: () => b.id })}>
                         Confirmer le retrait
                       </button>
                     )}

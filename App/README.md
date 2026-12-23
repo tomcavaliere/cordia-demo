@@ -9,7 +9,9 @@ npm install
 npm run dev
 ```
 
-Ouvrir l'adresse affichée, puis choisir un rôle.
+Ouvrir l'adresse affichée, puis choisir un rôle. Pour suivre un panier de bout en bout, commencer par la gardienne : après chaque étape, « Continuer avec … » passe au rôle suivant.
+
+La démo commence toujours le mercredi 7 juillet 2027.
 
 ## Vérifier
 
@@ -17,7 +19,7 @@ Ouvrir l'adresse affichée, puis choisir un rôle.
 | --- | --- |
 | `npm test` | Teste les règles métier |
 | `npm run build` | Vérifie les types et construit `dist/` |
-| `npm run parcours` | Suit un besoin à travers les trois rôles, à 390 px et 1366 px, et enregistre les captures dans `captures/`. Google Chrome doit être installé. |
+| `npm run parcours` | Suit un besoin à travers les trois rôles, à 360, 390 et 1366 px, et enregistre les captures dans `captures/`. Google Chrome doit être installé. |
 
 ## Se repérer
 

@@ -1,13 +1,13 @@
 import { useEffect, useState, type ComponentType } from 'react'
-import { Bell, CalendarDays, ClipboardCheck, House, LogOut, Mountain, PackageCheck, ReceiptEuro, Route, type LucideIcon } from 'lucide-react'
-import { AppContexte, kg, nomRefuge, pluriel, type VueRefuges } from './commun.tsx'
+import { Bell, CalendarDays, ClipboardCheck, House, ArrowLeftRight, Mountain, PackageCheck, ReceiptEuro, Route, X, type LucideIcon } from 'lucide-react'
+import { AppContexte, kg, nomRefuge, pluriel, type OptionsMessage, type VueRefuges } from './commun.tsx'
 import { Accueil } from './accueil.tsx'
 import { PREMIER_JOUR, donneesDemo } from './donnees.ts'
 import { Besoins, Facture, Passages } from './gardien.tsx'
 import { Demandes, Retraits } from './commercant.tsx'
 import { FicheRefuge, MesPassages, Notifications, Refuges } from './randonneur.tsx'
 import { jourCourt } from './jours.ts'
-import { aConfirmer, bilanCommerce, bilanLivraisons, jourSuivant, revenir } from './regles.ts'
+import { aConfirmer, bilanCommerce, bilanLivraisons, jourSuivant, relais, resumeDuJour, revenir } from './regles.ts'
 import type { Page, Role, Store, User } from './types.ts'
 
 type Entree = { nom: string; libelle: string; icone: LucideIcon; ecran: ComponentType; aFaire?: (s: Store, moi: User) => number }
@@ -29,17 +29,20 @@ const MENU: Record<Role, Entree[]> = {
   ],
 }
 
+/** Un message avec un bouton reste affiché jusqu'à l'action suivante. */
+type Message = { texte: string; avant?: Store; suite?: ReturnType<typeof relais> }
+
 export function App() {
   const [s, setS] = useState(() => donneesDemo(PREMIER_JOUR))
   const [moiId, setMoiId] = useState<string | null>(null)
   const [page, setPage] = useState<Page>({ nom: '' })
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState<Message | null>(null)
   const [vueRefuges, setVueRefuges] = useState<VueRefuges>('carte')
   const moi = s.users.find((u) => u.id === moiId)
 
   useEffect(() => {
-    if (!message) return
-    const minuterie = setTimeout(() => setMessage(''), 4000)
+    if (!message || message.avant || message.suite) return
+    const minuterie = setTimeout(() => setMessage(null), Math.max(4000, message.texte.length * 80))
     return () => clearTimeout(minuterie)
   }, [message])
 
@@ -47,18 +50,28 @@ export function App() {
     setPage(p)
     window.scrollTo(0, 0)
   }
-  const entrer = (etat: Store, user: User) => {
+  const entrer = (etat: Store, user: User, vers: Page = { nom: MENU[user.role][0].nom }) => {
     setS(etat)
     setMoiId(user.id)
+    setMessage(null)
     setVueRefuges('carte')
-    aller({ nom: MENU[user.role][0].nom })
+    aller(vers)
   }
 
   if (!moi) return <Accueil s={s} entrer={entrer} />
 
-  const agir = (regle: (s: Store) => Store, texte = '') => {
-    setS(regle)
-    setMessage(texte)
+  const agir = (regle: (s: Store) => Store, texte?: string, { annulable, relais: produit }: OptionsMessage = {}) => {
+    const apres = regle(s)
+    setS(apres)
+    // Sans texte, le message en place reste, mais son annulation n'est plus valable.
+    if (!texte) return setMessage((m) => m && { ...m, avant: undefined })
+    const id = produit?.(apres)
+    const suite = id ? relais(apres, id) : null
+    setMessage({ texte, avant: annulable ? s : undefined, suite: suite?.user.id === moi.id ? null : suite })
+  }
+  const passerAuJourSuivant = () => {
+    const apres = jourSuivant(s)
+    agir(() => apres, resumeDuJour(s, apres))
   }
   const menu = MENU[moi.role]
   const Ecran = menu.find((e) => e.nom === page.nom)?.ecran
@@ -74,12 +87,21 @@ export function App() {
               Jour simulé : <strong>{jourCourt(s.jour)}</strong>
             </span>
             {s.jour !== s.premierJour && (
-              <button className="discret" onClick={() => agir(revenir)}>
-                Revenir à aujourd’hui
+              <button className="discret" onClick={() => agir(revenir, 'Retour au premier jour')}>
+                Revenir au premier jour
               </button>
             )}
-            <button className="secondaire" onClick={() => agir(jourSuivant)}>
+            <button className="secondaire" onClick={passerAuJourSuivant}>
               Jour suivant
+            </button>
+            <button
+              className="secondaire"
+              onClick={() => {
+                setMoiId(null)
+                setMessage(null)
+              }}
+            >
+              <ArrowLeftRight aria-hidden /> Changer de rôle
             </button>
           </div>
         </div>
@@ -112,18 +134,38 @@ export function App() {
         <footer className="pied">
           <Bilan s={s} moi={moi} />
           <div className="compte">
-            <div>
-              <strong>{moi.nom}</strong>
-              <span>{lieu}</span>
-            </div>
-            <button className="discret" onClick={() => setMoiId(null)}>
-              <LogOut aria-hidden /> Changer de rôle
-            </button>
+            <strong>{moi.nom}</strong>
+            <span>{lieu}</span>
           </div>
         </footer>
       </div>
       <div className="message" role="status">
-        {message && <p>{message}</p>}
+        {message && (
+          <div>
+            <p>{message.texte}</p>
+            {message.avant && (
+              <button
+                className="secondaire"
+                onClick={() => {
+                  setS(message.avant!)
+                  setMessage(null)
+                }}
+              >
+                Annuler
+              </button>
+            )}
+            {message.suite && (
+              <button className="secondaire" onClick={() => entrer(s, message.suite!.user, message.suite!.page)}>
+                Continuer avec {message.suite.user.nom}
+              </button>
+            )}
+            {(message.avant || message.suite) && (
+              <button className="icone" aria-label="Fermer le message" onClick={() => setMessage(null)}>
+                <X aria-hidden />
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </AppContexte>
   )

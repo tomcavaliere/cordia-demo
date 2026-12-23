@@ -1,16 +1,39 @@
-import { useState, type CSSProperties, type FormEvent } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { Plus } from 'lucide-react'
 import { Badge, Champ, Fenetre, LIBELLES, Panneau, Vide, euros, kg, nomCommerce, nomRefuge, pluriel, porteur, useApp } from './commun.tsx'
 import { ajouterJours, jourCourt, jourLong, lundi, moisCourt, moisLong, numero } from './jours.ts'
-import { confirmerReception, facture, personnesLe, peutQuitterLaListe, produitsDe, publier, retirerDeLaListe, signalerNonArrive } from './regles.ts'
+import { confirmerReception, facture, modifier, moisFactures, personnesLe, peutEtreSupprime, peutQuitterLaListe, produitsDe, publier, retirerDeLaListe, signalerNonArrive, supprimer } from './regles.ts'
 import type { Besoin, Passage, Statut } from './types.ts'
 
 const ETAPES: Statut[] = ['valider', 'disponible', 'pris', 'montee', 'livre']
+
+/** Fait glisser un produit de son ancienne borne à la nouvelle. Rien au premier affichage. */
+function useGlissement() {
+  const { s } = useApp()
+  const trace = useRef<HTMLDivElement>(null)
+  const places = useRef(new Map<string, { x: number; y: number }>())
+  useLayoutEffect(() => {
+    const origine = trace.current!.getBoundingClientRect()
+    const nouvelles: typeof places.current = new Map()
+    for (const e of trace.current!.querySelectorAll<HTMLElement>('[data-produit]')) {
+      const r = e.getBoundingClientRect()
+      const place = { x: r.x - origine.x, y: r.y - origine.y }
+      const avant = places.current.get(e.dataset.produit!)
+      nouvelles.set(e.dataset.produit!, place)
+      if (avant && (avant.x !== place.x || avant.y !== place.y) && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+        e.animate([{ transform: `translate(${avant.x - place.x}px, ${avant.y - place.y}px)` }, { transform: 'none' }], { duration: 200, easing: 'ease-out' })
+    }
+    places.current = nouvelles
+  }, [s])
+  return trace
+}
 
 export function Besoins() {
   const { s, moi, agir } = useApp()
   const [publication, setPublication] = useState(false)
   const [ouvert, setOuvert] = useState<string | null>(null)
+  const [aModifier, setAModifier] = useState<Besoin | null>(null)
+  const trace = useGlissement()
 
   const besoins = s.besoins.filter((b) => b.refugeId === moi.refugeId && !b.masque)
   const horsParcours = besoins.filter((b) => peutQuitterLaListe(s, b))
@@ -30,7 +53,7 @@ export function Besoins() {
         {enMontee > 0 && <p>{pluriel(enMontee, 'produit')} en montée : confirmez la réception à l’arrivée.</p>}
       </div>
 
-      <div className="itineraire">
+      <div ref={trace} className="itineraire">
         <svg viewBox="0 0 1000 130" preserveAspectRatio="none" aria-hidden>
           <path className="sol" d="M0 118 L100 114 L300 106 L400 100 L500 88 L580 74 L640 72 L700 54 L760 42 L810 40 L860 18 L900 14 L1000 14 V130 H0 Z" />
           <path className="trace" d="M0 118 L100 114 L300 106 L400 100 L500 88 L580 74 L640 72 L700 54 L760 42 L810 40 L860 18 L900 14 L1000 14" />
@@ -50,7 +73,7 @@ export function Besoins() {
                 <ul>
                   {produits.map((b) => (
                     <li key={b.id}>
-                      <button className={`etiquette s-${b.statut}`} onClick={() => setOuvert(b.id)}>
+                      <button data-produit={b.id} className={`etiquette s-${b.statut}`} onClick={() => setOuvert(b.id)}>
                         <strong>{b.produit}</strong>
                         <span>{b.quantite}</span>
                       </button>
@@ -86,12 +109,22 @@ export function Besoins() {
       )}
 
       {publication && <Publication fermer={() => setPublication(false)} />}
-      {fiche && <Fiche b={fiche} fermer={() => setOuvert(null)} />}
+      {aModifier && <Publication b={aModifier} fermer={() => setAModifier(null)} />}
+      {fiche && (
+        <Fiche
+          b={fiche}
+          fermer={() => setOuvert(null)}
+          modifier={() => {
+            setOuvert(null)
+            setAModifier(fiche)
+          }}
+        />
+      )}
     </>
   )
 }
 
-function Fiche({ b, fermer }: { b: Besoin; fermer: () => void }) {
+function Fiche({ b, fermer, modifier }: { b: Besoin; fermer: () => void; modifier: () => void }) {
   const { s, agir } = useApp()
   const p = porteur(s, b.passageId)
   const infos: [string, string | undefined][] = [
@@ -104,8 +137,8 @@ function Fiche({ b, fermer }: { b: Besoin; fermer: () => void }) {
     ['Retiré', b.retireLe && jourCourt(b.retireLe)],
     ['Reçu', b.livreLe && jourCourt(b.livreLe)],
   ]
-  const finir = (regle: typeof confirmerReception, message: string) => {
-    agir((x) => regle(x, b.id), message)
+  const finir = (regle: typeof confirmerReception, message: string, annulable = false) => {
+    agir((x) => regle(x, b.id), message, { annulable })
     fermer()
   }
   return (
@@ -127,8 +160,20 @@ function Fiche({ b, fermer }: { b: Besoin; fermer: () => void }) {
           <button className="principal" onClick={() => finir(confirmerReception, 'Réception confirmée')}>
             Confirmer la réception
           </button>
-          <button className="secondaire" onClick={() => finir(signalerNonArrive, 'Produit signalé, à rembourser par CordiA')}>
+          <button className="secondaire" onClick={() => finir(signalerNonArrive, 'Produit signalé, à rembourser par CordiA', true)}>
             Pas arrivé
+          </button>
+        </div>
+      )}
+      {peutEtreSupprime(s, b) && (
+        <div className="actions">
+          {b.statut === 'valider' && (
+            <button className="principal" onClick={modifier}>
+              Modifier
+            </button>
+          )}
+          <button className="secondaire" onClick={() => finir(supprimer, 'Besoin supprimé', true)}>
+            Supprimer
           </button>
         </div>
       )}
@@ -136,11 +181,18 @@ function Fiche({ b, fermer }: { b: Besoin; fermer: () => void }) {
   )
 }
 
-function Publication({ fermer }: { fermer: () => void }) {
+/** Publie un besoin, ou modifie celui qui est donné. */
+function Publication({ b, fermer }: { b?: Besoin; fermer: () => void }) {
   const { s, moi, agir } = useApp()
   const refugeId = moi.refugeId!
   const commerces = s.commerces.filter((c) => c.refugeIds.includes(refugeId))
-  const [f, setF] = useState({ produit: '', quantite: '', poids: '', commerceId: commerces[0]?.id ?? '', limite: '' })
+  const [f, setF] = useState({
+    produit: b?.produit ?? '',
+    quantite: b?.quantite ?? '',
+    poids: b ? String(b.poids).replace('.', ',') : '',
+    commerceId: b?.commerceId ?? commerces[0]?.id ?? '',
+    limite: b?.limite ?? '',
+  })
   const [erreurs, setErreurs] = useState<Record<string, string>>({})
   const maj = (cle: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [cle]: e.target.value })
 
@@ -161,7 +213,9 @@ function Publication({ fermer }: { fermer: () => void }) {
     else if (f.limite < s.jour) err.limite = 'Choisissez une date à venir.'
     setErreurs(err)
     if (Object.keys(err).length) return
-    agir((x) => publier(x, { refugeId, commerceId: f.commerceId, produit, quantite, poids, limite: f.limite }), 'Besoin publié')
+    const besoin = { refugeId, commerceId: f.commerceId, produit, quantite, poids, limite: f.limite }
+    if (b) agir((x) => modifier(x, b.id, besoin), 'Besoin modifié', { relais: () => b.id })
+    else agir((x) => publier(x, besoin), 'Besoin publié', { relais: (x) => x.besoins.at(-1)!.id })
     fermer()
   }
 
@@ -173,7 +227,7 @@ function Publication({ fermer }: { fermer: () => void }) {
     )
 
   return (
-    <Fenetre titre="Publier un besoin" fermer={fermer}>
+    <Fenetre titre={b ? 'Modifier le besoin' : 'Publier un besoin'} fermer={fermer}>
       <form onSubmit={envoyer} noValidate>
         <p className="encadre">Pas de produits frais : choisissez ce qui se conserve sans réfrigération.</p>
         <Champ libelle="Produit" erreur={erreurs.produit}>
@@ -205,7 +259,7 @@ function Publication({ fermer }: { fermer: () => void }) {
         >
           {(a) => <input {...a} type="date" min={s.jour} value={f.limite} onChange={maj('limite')} />}
         </Champ>
-        <button className="principal">Publier le besoin</button>
+        <button className="principal">{b ? 'Enregistrer' : 'Publier le besoin'}</button>
       </form>
     </Fenetre>
   )
@@ -216,10 +270,15 @@ const ATTENDUS: Statut[] = ['valider', 'disponible', 'pris', 'montee']
 export function Passages() {
   const { s, moi } = useApp()
   const refugeId = moi.refugeId!
-  const [choisi, setChoisi] = useState(s.jour)
+  const [choisi, setChoisi] = useState<string | null>(null)
+  const detail = useRef<HTMLDivElement>(null)
   const debut = lundi(s.jour)
   const fin = ajouterJours(debut, 20)
-  const jour = choisi < debut || choisi > fin ? s.jour : choisi
+  const jour = !choisi || choisi < debut || choisi > fin ? s.jour : choisi
+
+  useEffect(() => {
+    if (choisi) detail.current?.scrollIntoView({ block: 'nearest' })
+  }, [choisi])
 
   const attendus = s.besoins.filter((b) => b.refugeId === refugeId && ATTENDUS.includes(b.statut) && b.limite >= s.jour)
   const passages = s.passages.filter((p) => p.refugeId === refugeId && p.jour === jour)
@@ -232,37 +291,71 @@ export function Passages() {
         {[0, 7, 14].map((decalage) => {
           const jours = Array.from({ length: 7 }, (_, i) => ajouterJours(debut, decalage + i))
           return (
-            <div key={decalage} className="semaine">
-              {jours.map((x) => {
-                const n = personnesLe(s, refugeId, x)
-                return (
-                  <button
-                    key={x}
-                    className={x === s.jour ? 'case aujourdhui' : 'case'}
-                    aria-pressed={x === jour}
-                    aria-label={`${jourLong(x)}, ${pluriel(n, 'personne')}`}
-                    onClick={() => setChoisi(x)}
-                  >
-                    <span>
-                      {jourCourt(x).slice(0, 3)} {numero(x)} <i>{moisCourt(x)}</i>
-                    </span>
-                    <b>{n > 0 && <>{n} <i>pers.</i></>}</b>
-                  </button>
-                )
-              })}
-              {attendus
-                .filter((b) => b.publieLe <= jours[6] && b.limite >= jours[0])
-                .map((b) => {
-                  const de = Math.max(0, jours.indexOf(b.publieLe))
-                  const a = b.limite > jours[6] ? 6 : jours.indexOf(b.limite)
-                  const bords = `${b.publieLe >= jours[0] ? ' debut' : ''}${b.limite <= jours[6] ? ' fin' : ''}`
+            <Fragment key={decalage}>
+              <div className="semaine">
+                {jours.map((x) => {
+                  const n = personnesLe(s, refugeId, x)
                   return (
-                    <span key={b.id} className={`duree s-${b.statut}${bords}`} style={{ '--de': de + 1, '--a': a + 2 } as CSSProperties} aria-hidden>
-                      {b.produit}
-                    </span>
+                    <button
+                      key={x}
+                      className={x === s.jour ? 'case aujourdhui' : 'case'}
+                      aria-pressed={x === jour}
+                      aria-label={`${jourLong(x)}, ${pluriel(n, 'personne')}`}
+                      onClick={() => setChoisi(x)}
+                    >
+                      <span>
+                        {jourCourt(x).slice(0, 3)} {numero(x)} <i>{moisCourt(x)}</i>
+                      </span>
+                      <b>{n > 0 && <>{n} <i>pers.</i></>}</b>
+                    </button>
                   )
                 })}
-            </div>
+                {attendus
+                  .filter((b) => b.publieLe <= jours[6] && b.limite >= jours[0])
+                  .map((b) => {
+                    const de = Math.max(0, jours.indexOf(b.publieLe))
+                    const a = b.limite > jours[6] ? 6 : jours.indexOf(b.limite)
+                    const bords = `${b.publieLe >= jours[0] ? ' debut' : ''}${b.limite <= jours[6] ? ' fin' : ''}`
+                    return (
+                      <span key={b.id} className={`duree s-${b.statut}${bords}`} style={{ '--de': de + 1, '--a': a + 2 } as CSSProperties} aria-hidden>
+                        {b.produit}
+                      </span>
+                    )
+                  })}
+              </div>
+              <div aria-live="polite">
+                {jours.includes(jour) && (
+                  <div ref={detail} className="detail">
+                    <h2 className="majuscule">{jourLong(jour)}</h2>
+                    {passages.length ? (
+                      <ul className="liste">
+                        {passages.map((p) => (
+                          <LignePassage key={p.id} p={p} />
+                        ))}
+                      </ul>
+                    ) : (
+                      <Vide>Aucun passage annoncé ce jour-là.</Vide>
+                    )}
+                    {echeances.length > 0 && (
+                      <>
+                        <h3>Attendus au plus tard ce jour</h3>
+                        <ul className="liste">
+                          {echeances.map((b) => (
+                            <li key={b.id}>
+                              <div>
+                                <strong>{b.produit}</strong>
+                                <span>{b.quantite}</span>
+                              </div>
+                              <Badge statut={b.statut} />
+                            </li>
+                          ))}
+                        </ul>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            </Fragment>
           )
         })}
       </div>
@@ -272,35 +365,6 @@ export function Passages() {
           <Badge key={x} statut={x} />
         ))}
       </p>
-
-      <section aria-live="polite">
-        <h2 className="majuscule">{jourLong(jour)}</h2>
-        {passages.length ? (
-          <ul className="liste">
-            {passages.map((p) => (
-              <LignePassage key={p.id} p={p} />
-            ))}
-          </ul>
-        ) : (
-          <Vide>Aucun passage annoncé ce jour-là.</Vide>
-        )}
-        {echeances.length > 0 && (
-          <>
-            <h3>Attendus au plus tard ce jour</h3>
-            <ul className="liste">
-              {echeances.map((b) => (
-                <li key={b.id}>
-                  <div>
-                    <strong>{b.produit}</strong>
-                    <span>{b.quantite}</span>
-                  </div>
-                  <Badge statut={b.statut} />
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </section>
     </>
   )
 }
@@ -323,10 +387,28 @@ function LignePassage({ p }: { p: Passage }) {
 
 export function Facture() {
   const { s, moi } = useApp()
-  const f = facture(s, moi.refugeId!)
+  const moisProposes = moisFactures(s, moi.refugeId!)
+  const [choisi, setChoisi] = useState('')
+  const mois = moisProposes.includes(choisi) ? choisi : s.jour.slice(0, 7)
+  const f = facture(s, moi.refugeId!, mois)
   return (
     <>
-      <Panneau sous={<span className="majuscule">{moisLong(s.jour)}</span>}>Facture du mois</Panneau>
+      <Panneau sous={<span className="majuscule">{moisLong(mois + '-01')}</span>}>Facture du mois</Panneau>
+      {moisProposes.length > 1 && (
+        <div className="mois">
+          <Champ libelle="Mois">
+            {(a) => (
+              <select {...a} value={mois} onChange={(e) => setChoisi(e.target.value)}>
+                {moisProposes.map((m) => (
+                  <option key={m} value={m}>
+                    {moisLong(m + '-01').replace(/^./, (x) => x.toUpperCase())}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Champ>
+        </div>
+      )}
       {f.lignes.length ? (
         <>
           <table>

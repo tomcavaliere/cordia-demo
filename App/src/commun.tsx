@@ -4,11 +4,18 @@ import type { Page, Statut, Store, User } from './types.ts'
 
 export type VueRefuges = 'carte' | 'liste'
 
+export type OptionsMessage = {
+  /** Propose d'annuler l'action. */
+  annulable?: boolean
+  /** Produit dont l'étape suivante est proposée. */
+  relais?: (apres: Store) => string | undefined
+}
+
 type Contexte = {
   s: Store
   moi: User
   /** Applique une règle à l'état et affiche un message. */
-  agir: (regle: (s: Store) => Store, message?: string) => void
+  agir: (regle: (s: Store) => Store, message?: string, options?: OptionsMessage) => void
   aller: (page: Page) => void
   vueRefuges: VueRefuges
   setVueRefuges: (vue: VueRefuges) => void
@@ -59,9 +66,17 @@ export const Vide = ({ children }: { children: ReactNode }) => <p className="vid
 export function Fenetre({ titre, fermer, children }: { titre: string; fermer: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
+  // Un geste commencé dans la fenêtre, comme sélectionner du texte, ne la ferme pas.
+  const depuisLeFond = useRef(false)
   useEffect(() => ref.current?.showModal(), [])
   return (
-    <dialog ref={ref} aria-labelledby={id} onClose={fermer} onClick={(e) => e.target === ref.current && fermer()}>
+    <dialog
+      ref={ref}
+      aria-labelledby={id}
+      onClose={fermer}
+      onPointerDown={(e) => { depuisLeFond.current = e.target === ref.current }}
+      onClick={(e) => e.target === ref.current && depuisLeFond.current && fermer()}
+    >
       <div className="fenetre">
         <div className="fenetre-tete">
           <h2 id={id}>{titre}</h2>

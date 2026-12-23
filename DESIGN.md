@@ -129,7 +129,7 @@ Animer pour expliquer un changement : un produit qui avance d'une borne, une fen
 ## Écriture
 
 - Français simple, vouvoiement, phrases courtes. Majuscule au premier mot seulement.
-- Un bouton dit ce qu'il fait : « Confirmer le retrait », pas « Valider ». Le message qui suit reprend le même verbe : « Retrait confirmé ».
+- Un bouton dit ce qu'il fait : « Confirmer le retrait », pas « Valider ». Le message qui suit reprend le même verbe : « Retrait confirmé ». Si l'action est définitive, le message propose « Annuler » et reste affiché jusqu'à sa fermeture ou l'action suivante.
 - Mots fixes : besoin, produit, passage, engagement, retrait, réception, refuge, commerce, randonneur.
 - Pas de texte qui explique l'interface : si un écran en a besoin, revoir l'écran.
 - Remercier sans culpabiliser. Un désistement est normal en montagne : ni alerte rouge, ni reproche.

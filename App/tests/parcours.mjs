@@ -9,7 +9,7 @@ const url = serveur.resolvedUrls.local[0]
 const navigateur = await chromium.launch({ channel: 'chrome' })
 
 try {
-  await Promise.all([390, 1366].map(async (width) => {
+  await Promise.all([360, 390, 1366].map(async (width) => {
     const page = await navigateur.newPage({
       viewport: { width, height: 800 }, locale: 'fr-FR',
       permissions: ['geolocation'], geolocation: { latitude: 45.19, longitude: 5.72 },
@@ -33,10 +33,16 @@ try {
       }
     })
 
+    // Visible sans défiler, et pas caché sous la barre du haut ou le menu du bas.
+    const aLEcran = (cible) => cible.evaluate((e) => {
+      const b = e.getBoundingClientRect()
+      return e.contains(document.elementFromPoint(b.x + b.width / 2, b.y + 3)) && e.contains(document.elementFromPoint(b.x + b.width / 2, b.bottom - 3))
+    })
     let n = 0
     const vue = async (nom) => {
       const depasse = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
       assert.ok(depasse <= 0, `${nom} dépasse de ${depasse} px à ${width} px`)
+      if (await page.locator('dialog, .accueil').count() === 0) assert.ok(await aLEcran(bouton('Changer de rôle')), `« Changer de rôle » hors écran : ${nom}`)
       await page.screenshot({ path: `captures/${width}-${String(++n).padStart(2, '0')}-${nom}.png`, fullPage: true, animations: 'disabled' })
     }
     const bouton = (name) => page.getByRole('button', { name })
@@ -47,8 +53,7 @@ try {
       await bouton(name).click()
     }
     const jour = (dans) => page.evaluate((d) => {
-      const x = new Date(Date.now() + d * 864e5)
-      return x.toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' })
+      return new Date(Date.UTC(2027, 6, 7 + d)).toISOString().slice(0, 10)
     }, dans)
 
     await page.goto(url)
@@ -124,9 +129,9 @@ try {
 
     await bouton('Jour suivant').click()
     await menu(/Passages/)
-    await page.getByText('Engagement annulé').waitFor()
+    await page.getByText('Engagement annulé', { exact: true }).waitFor()
     await vue('annulation')
-    await bouton('Revenir à aujourd’hui').click()
+    await bouton('Revenir au premier jour').click()
 
     await bouton('Changer de rôle').click()
     await bouton('Créer un compte').click()
@@ -220,6 +225,82 @@ try {
     reseauCoupe = false
     await page.getByLabel('Fond de carte').selectOption('Plan IGN')
     await page.getByText('Le fond de carte ne se charge pas').waitFor({ state: 'detached' })
+
+    // Relais : du café de l'épicerie jusqu'à « Livré », sans repasser par l'accueil
+    await page.reload()
+    await page.getByText('commencez par la gardienne').waitFor()
+    for (const nom of ['Épicerie de la vallée', 'Magasin du bourg', 'Refuge de la Combe Grise']) await bouton(nom).waitFor()
+    await role(/Léa Martin/)
+    await repere('Refuge du Lac Noir, 2 produits à monter').click()
+    await bouton('Voir le refuge').click()
+    await page.getByLabel(/Café moulu/).check()
+    await page.getByLabel('Jour', { exact: true }).fill(await jour(1))
+    await bouton('Annoncer et monter 1 produit').click()
+    assert.ok(await aLEcran(page.locator('main .encadre')), 'le lieu de retrait est à l’écran')
+    await vue('relais')
+    await bouton('Continuer avec Épicerie de la vallée').click()
+    await ligne('Café moulu').getByRole('button', { name: 'Confirmer le retrait' }).click()
+    await bouton('Continuer avec Marion Faure').click()
+    await bouton(/Café moulu/).click()
+    await bouton('Confirmer la réception').click()
+    assert.ok(await page.locator('.etiquette').evaluateAll((es) => es.some((e) => e.getAnimations().length)), 'le produit glisse')
+    assert.ok(await page.locator('.etape-5').getByText('Café moulu').isVisible())
+    assert.equal(await bouton(/^Continuer avec/).count(), 0, 'fin de la chaîne')
+
+    // Annuler, modifier, supprimer
+    await bouton(/Pain de campagne/).click()
+    await bouton('Pas arrivé').click()
+    await bouton('Annuler').click()
+    await page.locator('.etape-4').getByText('Pain de campagne').waitFor()
+    await bouton(/Farine de sarrasin/).click()
+    await bouton('Modifier').click()
+    assert.equal(await page.getByLabel('Quantité').inputValue(), '3 kg')
+    await page.getByLabel('Quantité').fill('4 kg')
+    await bouton('Enregistrer').click()
+    await bouton(/Farine de sarrasin 4 kg/).click()
+    await bouton('Supprimer').click()
+    assert.equal(await bouton(/Farine de sarrasin/).count(), 0)
+    await bouton('Annuler').click()
+    await bouton(/Farine de sarrasin 4 kg/).waitFor()
+
+    // Clavier, et texte sélectionné jusqu'en dehors de la fenêtre
+    await bouton('Publier un besoin').focus()
+    await page.keyboard.press('Tab')
+    assert.equal(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'solid', 'focus visible sur « À valider »')
+    await bouton('Publier un besoin').click()
+    await page.getByLabel('Produit').fill('Sucre')
+    const champ = await page.getByLabel('Produit').boundingBox()
+    await page.mouse.move(champ.x + 40, champ.y + 20)
+    await page.mouse.down()
+    await page.mouse.move(champ.x + 40, 20, { steps: 4 })
+    await page.mouse.up()
+    assert.equal(await page.getByLabel('Produit').inputValue(), 'Sucre', 'la saisie est gardée')
+    await page.mouse.click(5, 5)
+    await page.locator('dialog').waitFor({ state: 'detached' })
+
+    // Passages, facture de juin, jour suivant
+    await menu(/Passages/)
+    for (const nom of [/^dimanche 11 juillet/, /^vendredi 16 juillet/, /^dimanche 25 juillet/]) {
+      await bouton(nom).click()
+      await page.waitForTimeout(50)
+      assert.ok(await aLEcran(page.locator('.detail h2')), `détail du jour à l’écran : ${nom}`)
+    }
+    await vue('jour-choisi')
+    await menu(/Facture/)
+    await page.getByLabel('Mois').selectOption('Juin 2027')
+    await page.getByText('Miel de montagne').waitFor()
+    await vue('facture-juin')
+    await role(/Boulangerie du village/)
+    await bouton('Indisponible').click()
+    await bouton('Annuler').click()
+    await ligne('Biscuits aux noix').waitFor()
+    await role(/Léa Martin/)
+    await menu(/Notifications/)
+    await bouton('Jour suivant').click()
+    await page.getByText('1 engagement annulé faute de confirmation. De nouveau à monter : Croissants.').waitFor()
+    await page.waitForTimeout(200)
+    assert.ok(await page.getByText('1 engagement annulé').isVisible(), 'le résumé reste affiché')
+    await vue('jour-suivant')
 
     assert.deepEqual(erreurs, [], 'aucune erreur dans le navigateur')
     console.log(`${width} px : parcours complet`)

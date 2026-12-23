@@ -88,7 +88,8 @@ fieldset { border: 0; padding: 0; min-width: 0; }
   display: inline-block; padding: 3px 10px; border-radius: 6px;
   font-size: 0.875rem; font-weight: 600; line-height: 1.45; white-space: nowrap;
 }
-.s-valider { background: var(--fond); color: var(--texte-2); outline: 1px dashed var(--champ); outline-offset: -1px; }
+.s-valider { background: var(--fond); color: var(--texte-2); }
+.s-valider:not(:focus-visible) { outline: 1px dashed var(--champ); outline-offset: -1px; }
 .s-disponible { background: var(--bleu-pale); color: var(--marine); }
 .s-pris { background: var(--creme); color: var(--brun); }
 .s-montee { background: var(--jaune); color: var(--texte); }
@@ -111,6 +112,10 @@ fieldset { border: 0; padding: 0; min-width: 0; }
 .roles button:hover :is(svg, .role) { color: inherit; }
 .roles button > :not(svg) { grid-column: 2; }
 .role { font: 700 1.375rem/1.2 var(--titre); color: var(--marine); }
+.autres { display: flex; flex-wrap: wrap; align-items: center; column-gap: 20px; margin-bottom: 8px; }
+.autres h2 { width: 100%; font-size: 1.125rem; }
+.autres .discret { padding: 8px 0; }
+.autres + .actions { margin-top: 20px; }
 .fictif { margin-top: 20px; font-size: 0.875rem; color: var(--texte-2); }
 .relief { display: block; width: 100%; height: 110px; fill: var(--bleu-pale); }
 
@@ -120,8 +125,11 @@ fieldset { border: 0; padding: 0; min-width: 0; }
   position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 8px 16px; background: var(--fond); border-bottom: 1px solid var(--filet);
 }
-.barre .logo { width: 104px; }
-.jour { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 12px; font-size: 0.875rem; }
+.barre .logo { width: 88px; }
+.jour button { padding: 8px 10px; }
+.jour svg { display: none; }
+.jour { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; font-size: 0.875rem; }
+.jour > span { flex: 0 0 100%; text-align: right; }
 .cadre > main { max-width: 1100px; padding: 24px 16px 32px; }
 .cadre section + section { margin-top: 32px; }
 section > h2 { margin-bottom: 8px; }
@@ -145,8 +153,8 @@ section > h3 { margin: 24px 0 4px; }
 .bilan h2 { font-size: 1.125rem; }
 .bilan p { color: var(--texte-2); font-size: 0.875rem; }
 .bilan .chiffre { font: 700 2rem/1.2 var(--titre); color: var(--marine); }
-.compte { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 12px; border-top: 1px solid var(--filet); }
-.compte div > * { display: block; }
+.compte { padding-top: 12px; border-top: 1px solid var(--filet); }
+.compte > * { display: block; }
 .compte span { font-size: 0.875rem; color: var(--texte-2); }
 
 /* Listes */
@@ -169,7 +177,7 @@ section > h3 { margin: 24px 0 4px; }
 .vide { padding: 16px 0; color: var(--texte-2); max-width: 60ch; }
 .encadre { padding: 12px 16px; border-radius: 6px; background: var(--creme); }
 .encadre .secondaire { margin-top: 12px; }
-div.encadre { margin-bottom: 24px; }
+div.encadre { margin-bottom: 24px; scroll-margin-top: 140px; }
 .totaux + .encadre, .vide + .encadre { margin-top: 24px; }
 
 /* Itinéraire : tracé vertical sur téléphone */
@@ -190,7 +198,7 @@ div.encadre { margin-bottom: 24px; }
 /* Grille de trois semaines */
 .semaines { border-top: 1px solid var(--filet); }
 .semaine { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 3px; padding-bottom: 8px; border-bottom: 1px solid var(--filet); }
-.case { grid-row: 1; min-height: 64px; padding: 6px 4px; border-radius: 6px; text-align: center; }
+.case { grid-row: 1; min-height: 64px; padding: 6px 0; border-radius: 6px; text-align: center; white-space: nowrap; }
 .case > * { display: block; }
 .case > span { font-size: 0.875rem; line-height: 1.2; color: var(--texte-2); }
 .case b { min-height: 28px; font: 700 1.375rem/28px var(--titre); color: var(--marine); }
@@ -200,6 +208,9 @@ div.encadre { margin-bottom: 24px; }
 .case.aujourdhui > span { color: var(--marine); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 .case[aria-pressed='true'] { background: var(--marine); }
 .case[aria-pressed='true'] > :is(span, b) { color: #fff; }
+.detail { padding: 16px 0; border-bottom: 1px solid var(--filet); scroll-margin: 140px 0 calc(84px + env(safe-area-inset-bottom)); }
+.detail h3 { margin-top: 16px; }
+.detail .liste > li:last-child { border-bottom: 0; }
 .duree { grid-column: var(--de) / var(--a); height: 24px; padding: 0 6px; font-size: 0.875rem; font-weight: 500; line-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .duree.debut { margin-left: 3px; border-radius: 6px 0 0 6px; }
 .duree.fin { margin-right: 3px; border-radius: 0 12px 12px 0; }
@@ -215,6 +226,7 @@ td:nth-child(2) { grid-row: 1; font-size: 1rem; color: var(--texte); }
 td.montant { grid-column: 2; grid-row: 1; font-size: 1rem; font-weight: 600; color: var(--texte); }
 .montant, dd { font-variant-numeric: tabular-nums; }
 .rembourser { display: block; font-size: 0.875rem; font-weight: 600; color: var(--brun); }
+.mois { max-width: 280px; margin-bottom: 16px; }
 dl > div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; }
 dt { color: var(--texte-2); }
 dd { font-weight: 500; text-align: right; }
@@ -276,12 +288,23 @@ dialog::backdrop { background: rgb(8 36 102 / 0.45); }
 @keyframes monter { from { transform: translateY(24px); opacity: 0; } }
 
 .message { position: fixed; z-index: 3; inset: auto 16px calc(80px + env(safe-area-inset-bottom)); display: grid; justify-items: center; pointer-events: none; }
-.message p { padding: 12px 20px; border-radius: 6px; background: var(--texte); color: #fff; font-weight: 500; animation: monter 200ms ease-out; }
+.message > div {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; max-width: 640px; padding: 6px 8px 6px 20px; border-radius: 6px;
+  background: var(--texte); color: #fff; font-weight: 500; pointer-events: auto; animation: monter 200ms ease-out;
+}
+.message p { flex: 1 1 calc(100% - 56px); padding: 6px 0; }
+.message .secondaire { background: var(--fond); }
+.message .secondaire:hover { background: var(--bleu-pale); }
+.message .secondaire { order: 1; }
+.message .icone { display: grid; place-items: center; width: 44px; height: 44px; }
+.message :focus-visible { outline-color: #fff; }
 
 @media (min-width: 600px) {
   dialog { width: 480px; margin: auto; border-radius: 10px; }
   .fenetre { padding: 20px 24px 24px; }
   .roles { grid-template-columns: repeat(3, 1fr); }
+  .message p { flex-basis: auto; padding-right: 12px; }
+  .message .secondaire { order: 0; }
   .roles button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 20px; }
   .roles svg { margin-bottom: 12px; }
 }
@@ -295,6 +318,10 @@ dialog::backdrop { background: rgb(8 36 102 / 0.45); }
   }
   .barre { grid-area: barre; padding: 10px 24px; }
   .barre .logo { width: 128px; }
+  .jour { gap: 12px; }
+  .jour > span { flex-basis: auto; }
+  .jour button { padding: 8px 16px; }
+  .jour svg { display: block; }
   .cadre > main { grid-area: main; width: 100%; padding: 32px 40px 48px; }
   .cote { grid-area: cote; position: static; z-index: auto; padding: 24px 12px; border: 0; border-right: 1px solid var(--filet); }
   .cote nav { position: sticky; top: 92px; flex-direction: column; gap: 4px; }
@@ -303,7 +330,6 @@ dialog::backdrop { background: rgb(8 36 102 / 0.45); }
   .cote [aria-current] { background: var(--bleu-pale); box-shadow: none; }
   .pastille { position: static; margin-left: auto; }
   .pied { grid-area: pied; position: sticky; bottom: 0; background: var(--fond); padding: 0 24px 20px; border-right: 1px solid var(--filet); }
-  .compte .discret { padding-left: 0; }
   .message { bottom: 32px; }
 
   /* Tracé horizontal qui monte de la vallée au refuge */

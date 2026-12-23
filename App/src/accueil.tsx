@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Backpack, House, Store as Boutique } from 'lucide-react'
-import { Champ, Fenetre, Panneau, nomRefuge } from './commun.tsx'
+import { Champ, Fenetre, Panneau, nomCommerce, nomRefuge } from './commun.tsx'
 import { creerCompte } from './regles.ts'
 import type { Role, Store, User } from './types.ts'
 
@@ -21,13 +21,19 @@ export function Accueil({ s, entrer }: { s: Store; entrer: Entrer }) {
     return 'Monte des produits aux refuges'
   }
 
+  const comptes = (role: Role) => s.users.filter((u) => u.role === role && !ROLES.some((r) => r.id === u.id))
+  const autres = [
+    { titre: 'Autres commerces', comptes: comptes('commercant') },
+    { titre: 'Autres refuges', comptes: comptes('gardien') },
+  ]
+
   return (
     <div className="accueil">
       <main>
         <img className="logo" src="./logo.png" alt="CordiA" width="876" height="243" />
         <p className="accroche">Une cordée alimentaire entre la vallée et les refuges.</p>
 
-        <Panneau>Choisissez un rôle</Panneau>
+        <Panneau sous="Pour suivre un panier, commencez par la gardienne.">Choisissez un rôle</Panneau>
         <div className="roles">
           {ROLES.map(({ id, titre, icone: Icone }) => {
             const u = s.users.find((x) => x.id === id)!
@@ -41,6 +47,17 @@ export function Accueil({ s, entrer }: { s: Store; entrer: Entrer }) {
             )
           })}
         </div>
+
+        {autres.map(({ titre, comptes }) => (
+          <div key={titre} className="autres">
+            <h2>{titre}</h2>
+            {comptes.map((u) => (
+              <button key={u.id} className="discret" onClick={() => entrer(s, u)}>
+                {u.role === 'gardien' ? nomRefuge(s, u.refugeId!) : nomCommerce(s, u.commerceId!)}
+              </button>
+            ))}
+          </div>
+        ))}
 
         <div className="actions">
           <button className="secondaire" onClick={() => setFenetre('connexion')}>
