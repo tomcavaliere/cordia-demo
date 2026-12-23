@@ -113,7 +113,9 @@ Le roadbook utilise aussi une police à empattements pour ses textes longs. L'ap
 
 - Repère rond avec une maison : marine plein s'il y a des produits à monter, blanc bordé de marine sinon.
 - Pastille jaune sur le repère : nombre de produits à monter.
-- Refuge choisi : anneau `--bleu`. Son résumé s'affiche sous la carte, visible sans défiler.
+- Filtre par massif au-dessus de la carte. Les refuges des autres massifs disparaissent.
+- Refuge choisi : anneau `--bleu` ; les autres refuges pâlissent et restent cliquables. Toucher le fond ou Échap annule le choix. Son résumé s'affiche sous la carte, visible sans défiler.
+- Commerces du refuge choisi : repère carré crème bordé de `--brun`, avec une boutique et le nom à côté. Affichés seulement après le choix d'un refuge.
 - Position du randonneur : point `--bleu` avec le mot « Vous », affiché seulement à sa demande.
 - Mention de source du fond toujours visible.
 

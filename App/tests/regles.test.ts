@@ -319,6 +319,18 @@ test('chaque refuge de démo est placé dans les Alpes du Nord', () => {
   }
 })
 
+test('les commerces d’un refuge sont ceux qui le fournissent', () => {
+  const s = donneesDemo(J)
+  assert.deepEqual(r.commercesDe(s, 'lac-noir').map((c) => c.id), ['boulangerie', 'epicerie'])
+  assert.deepEqual(r.commercesDe(s, 'dent-grise').map((c) => c.id), ['magasin'])
+})
+
+test('chaque commerce de démo est placé dans les Alpes du Nord', () => {
+  for (const { nom, latitude = 0, longitude = 0 } of donneesDemo(J).commerces) {
+    assert.ok(latitude > 44.7 && latitude < 45.6 && longitude > 5.7 && longitude < 7, nom)
+  }
+})
+
 test('un besoin se modifie tant que le commerçant n’a pas répondu', () => {
   const p = publie()
   const change = { ...farine, quantite: '3 kg', poids: 3 }

@@ -238,6 +238,9 @@ dd { font-weight: 500; text-align: right; }
 .vues { display: inline-flex; margin-bottom: 16px; border-radius: 6px; box-shadow: inset 0 0 0 1.5px var(--marine); }
 .vues button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 16px; border-radius: 6px; font-weight: 600; color: var(--marine); }
 .vues [aria-pressed='true'] { background: var(--marine); color: #fff; }
+.massif { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.massif label:not(.coche) { margin: 0; }
+.massif select { max-width: 280px; }
 .carte { position: relative; isolation: isolate; border: 1px solid var(--filet); border-radius: 6px; overflow: hidden; }
 .carte .fond { height: clamp(300px, 100dvh - 440px, 600px); background: var(--bleu-pale); font: inherit; }
 .sur-carte { position: absolute; z-index: 1000; inset: auto 8px 32px; display: flex; justify-content: space-between; gap: 8px; pointer-events: none; }
@@ -255,6 +258,10 @@ dd { font-weight: 500; text-align: right; }
 .repere.demande::before { background: var(--marine); border-color: var(--fond); }
 .repere.demande svg { stroke: #fff; }
 .repere.choisi::before { outline: 3px solid var(--bleu); outline-offset: 1px; }
+.leaflet-marker-icon.repere[hidden] { display: none; }
+.repere.retrait:not(:hover, :focus-visible) { opacity: 0.45; }
+.leaflet-marker-icon.commerce { display: grid; place-items: center; border: 2px solid var(--brun); border-radius: 6px; background: var(--creme); }
+.commerce svg { width: 18px; height: 18px; fill: none; stroke: var(--brun); stroke-width: 2; stroke-linejoin: round; }
 .repere .pastille { position: absolute; z-index: 2; top: -4px; right: -4px; left: auto; margin: 0; }
 .repere:focus-visible, .carte .leaflet-container:focus-visible { outline: 3px solid var(--bleu); outline-offset: -3px; }
 .moi { border: 3px solid var(--fond); border-radius: 50%; background: var(--bleu); box-shadow: 0 0 0 2px var(--bleu); }

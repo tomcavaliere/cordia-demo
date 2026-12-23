@@ -1,4 +1,4 @@
-import type { Besoin, Notification, Page, Passage, Position, Refuge, Store, User } from './types.ts'
+import type { Besoin, Notification, Page, Passage, Position, Store, User } from './types.ts'
 import { ajouterJours, ecartJours, jourCourt } from './jours.ts'
 
 /* Chaque action reçoit l'état et en rend un nouveau. Une action hors de son étape ne change rien. */
@@ -258,13 +258,15 @@ export const aMonter = (s: Store, refugeId: string) =>
 export const personnesLe = (s: Store, refugeId: string, jour: string) =>
   s.passages.filter((p) => p.refugeId === refugeId && p.jour === jour && !p.annule).reduce((t, p) => t + p.personnes, 0)
 
-/** Refuge le plus proche à vol d'oiseau (formule de haversine, sans le rayon terrestre). */
-export function plusProche(refuges: Refuge[], p: Position) {
+export const commercesDe = (s: Store, refugeId: string) => s.commerces.filter((c) => c.refugeIds.includes(refugeId))
+
+/** Lieu le plus proche à vol d'oiseau (formule de haversine, sans le rayon terrestre). */
+export function plusProche<T extends Position>(lieux: T[], p: Position) {
   const rad = (degres: number) => (degres * Math.PI) / 180
-  const ecart = (r: Refuge) =>
+  const ecart = (r: Position) =>
     Math.sin(rad(r.latitude - p.latitude) / 2) ** 2 +
     Math.cos(rad(p.latitude)) * Math.cos(rad(r.latitude)) * Math.sin(rad(r.longitude - p.longitude) / 2) ** 2
-  return refuges.reduce((a, b) => (ecart(b) < ecart(a) ? b : a))
+  return lieux.reduce((a, b) => (ecart(b) < ecart(a) ? b : a))
 }
 
 const somme = (besoins: Besoin[]) => besoins.reduce((t, b) => t + (b.prix ?? 0), 0)

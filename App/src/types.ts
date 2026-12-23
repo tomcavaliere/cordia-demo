@@ -5,7 +5,8 @@ export type Page = { nom: string; refugeId?: string; jour?: string }
 
 export type Position = { latitude: number; longitude: number }
 export type Refuge = Position & { id: string; nom: string; massif: string; altitude: number }
-export type Commerce = { id: string; nom: string; refugeIds: string[] }
+/** Un commerce créé pendant la démo n'a pas de position. */
+export type Commerce = Partial<Position> & { id: string; nom: string; refugeIds: string[] }
 
 export type User = {
   id: string

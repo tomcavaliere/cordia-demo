@@ -31,10 +31,11 @@ export function donneesDemo(jour: string): Store {
       { id: 'col-des-marmottes', nom: 'Refuge du Col des Marmottes', massif: 'Vanoise', altitude: 2480, latitude: 45.24, longitude: 6.655 },
       { id: 'dent-grise', nom: 'Refuge de la Dent Grise', massif: 'Vanoise', altitude: 2390, latitude: 45.445, longitude: 6.83 },
     ],
+    // Commerces fictifs, posés dans un bourg proche des refuges qu'ils fournissent.
     commerces: [
-      { id: 'boulangerie', nom: 'Boulangerie du village', refugeIds: ['lac-noir', 'combe-grise'] },
-      { id: 'epicerie', nom: 'Épicerie de la vallée', refugeIds: ['lac-noir', 'combe-grise', 'hauts-paturages'] },
-      { id: 'magasin', nom: 'Magasin du bourg', refugeIds: ['aiguille-rousse', 'vallon-clair', 'col-des-marmottes', 'dent-grise'] },
+      { id: 'boulangerie', nom: 'Boulangerie du village', refugeIds: ['lac-noir', 'combe-grise'], latitude: 45.3, longitude: 5.99 },
+      { id: 'epicerie', nom: 'Épicerie de la vallée', refugeIds: ['lac-noir', 'combe-grise', 'hauts-paturages'], latitude: 45.358, longitude: 5.95 },
+      { id: 'magasin', nom: 'Magasin du bourg', refugeIds: ['aiguille-rousse', 'vallon-clair', 'col-des-marmottes', 'dent-grise'], latitude: 45.166, longitude: 6.43 },
     ],
     users: [
       { id: 'marion', nom: 'Marion Faure', email: 'marion@lac-noir.demo', role: 'gardien', refugeId: 'lac-noir' },

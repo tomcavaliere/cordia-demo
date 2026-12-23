@@ -159,6 +159,52 @@ try {
     })
     assert.ok(!chevauche, 'les repères ne se chevauchent pas')
 
+    // Massifs et commerces
+    const visibles = page.locator('.carte .repere:visible')
+    const commerces = page.locator('.carte .commerce')
+    const massif = page.getByLabel('Massif')
+    // Repères et noms entièrement dans la carte, sans se recouvrir.
+    const lisibles = (nom) => page.waitForFunction(() => {
+      const cadre = document.querySelector('.carte').getBoundingClientRect()
+      const b = [...document.querySelectorAll('.carte .choisi, .carte .commerce, .carte .leaflet-tooltip, .sur-carte > *, .leaflet-control-zoom')].map((e) => e.getBoundingClientRect())
+      return b.every((x) => x.left >= cadre.left && x.right <= cadre.right && x.top >= cadre.top && x.bottom <= cadre.bottom)
+        && !b.some((x, i) => b.some((y, k) => k > i && x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1))
+    }).catch(async () => { await vue(`illisible-${nom}`); erreurs.push(`commerces illisibles : ${nom}`) })
+    assert.equal(await commerces.count(), 0, 'aucun commerce avant le choix')
+    await massif.selectOption('Écrins')
+    assert.equal(await visibles.count(), 2, 'seuls les refuges des Écrins')
+    await vue('massif')
+    await repere('Refuge du Vallon Clair').click()
+    assert.equal(await commerces.count(), 1)
+    await massif.selectOption('Belledonne')
+    assert.equal(await commerces.count(), 0, 'refuge choisi hors du massif')
+    await page.getByText('Choisissez un refuge sur la carte.').waitFor()
+    await massif.selectOption('Chartreuse')
+    await bouton('Me localiser').click()
+    await page.getByText('Refuge le plus proche : Refuge du Lac Noir').waitFor()
+    assert.equal(await massif.inputValue(), '', 'le filtre laisse voir le refuge le plus proche')
+    await bouton('Liste').click()
+    await bouton('Carte').click()
+    await page.evaluate(() => { window.demandes = 0 })
+    for (const nom of ['Lac Noir', 'Combe Grise', 'Hauts Pâturages', 'Aiguille Rousse', 'Vallon Clair', 'Col des Marmottes', 'Dent Grise']) {
+      await repere(nom).focus()
+      await page.keyboard.press('Enter')
+      await lisibles(nom)
+      assert.equal(await page.locator('.carte .repere.retrait').count(), 6, 'les autres refuges sont en retrait')
+      if (nom === 'Lac Noir' || nom === 'Vallon Clair') await vue(`commerces-${nom}`)
+      if (nom === 'Dent Grise') {
+        assert.equal(await commerces.count(), 1, 'un commerce sans position n’a pas de repère')
+        await page.locator('.refuge-choisi').getByText('Magasin du bourg et Fournil du col').waitFor()
+      }
+      await page.keyboard.press('Escape')
+      assert.equal(await commerces.count(), 0, 'choix annulé au clavier')
+    }
+    await repere('Refuge du Lac Noir').click()
+    assert.equal(await commerces.count(), 2)
+    await lisibles('Lac Noir au clic')
+    await page.locator('.carte .fond').click({ position: { x: 150, y: 12 } })
+    assert.equal(await commerces.count(), 0, 'choix annulé en touchant le fond')
+
     await repere('Refuge du Lac Noir, 3 produits à monter').focus()
     await page.keyboard.press('Enter')
     await vue('carte')

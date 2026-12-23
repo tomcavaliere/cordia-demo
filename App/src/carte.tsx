@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import * as L from 'leaflet'
 import { LocateFixed } from 'lucide-react'
 import { altitude, pluriel, useApp } from './commun.tsx'
-import { aMonter, plusProche } from './regles.ts'
-import type { Position } from './types.ts'
+import { aMonter, commercesDe, plusProche } from './regles.ts'
+import type { Commerce, Position, Refuge } from './types.ts'
 
 const FONDS = {
   'Plan IGN': {
@@ -18,7 +18,12 @@ const FONDS = {
 type Fond = keyof typeof FONDS
 
 const MAISON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7M6 9v11h12V9M10 20v-6h4v6"/></svg>'
+const BOUTIQUE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-6h4v6"/></svg>'
+const situe = (c: Commerce): c is Commerce & Position => c.latitude !== undefined && c.longitude !== undefined
 const lieu = (p: Position): L.LatLngTuple => [p.latitude, p.longitude]
+
+/** Pendant un zoom animé, Leaflet ignore tout cadrage et échoue si la carte est retirée. Il n'offre pas de méthode publique pour le finir. */
+const finirZoom = (c: L.Map) => (c as unknown as { _onZoomTransitionEnd: () => void })._onZoomTransitionEnd()
 
 export function Carte() {
   const { s, aller } = useApp()
@@ -28,16 +33,43 @@ export function Carte() {
   const fiche = useRef<HTMLElement>(null)
   const moi = useRef<L.Marker>(null)
   const [choisiId, setChoisiId] = useState<string>()
+  const [massif, setMassif] = useState('')
   const [fond, setFond] = useState<Fond>('Plan IGN')
   const [fondAbsent, setFondAbsent] = useState(false)
   const [recherche, setRecherche] = useState(false)
   const [etat, setEtat] = useState('')
   const choisi = s.refuges.find((r) => r.id === choisiId)
+  const massifs = [...new Set(s.refuges.map((r) => r.massif))]
   const n = choisi ? aMonter(s, choisi.id).length : 0
 
-  // Laisse la place des boutons posés sur la carte.
-  const cadrer = (points: Position[]) =>
-    carte.current!.fitBounds(L.latLngBounds(points.map(lieu)), { paddingTopLeft: [60, 32], paddingBottomRight: [32, 92], maxZoom: 13 })
+  const fournisseurs = choisi && new Intl.ListFormat('fr').format(commercesDe(s, choisi.id).map((c) => c.nom))
+
+  // Laisse la place des boutons posés sur la carte et, avec des commerces, de leurs noms.
+  const cadrer = (points: Position[], noms = false) => {
+    finirZoom(carte.current!)
+    carte.current!.fitBounds(L.latLngBounds(points.map(lieu)), {
+      paddingTopLeft: noms ? [128, 56] : [60, 32], paddingBottomRight: noms ? [80, 120] : [32, 92], maxZoom: 13,
+      // Deux cadrages animés coup sur coup se gêneraient.
+      animate: false,
+    })
+  }
+
+  const refugesDe = (m: string) => s.refuges.filter((r) => !m || r.massif === m)
+  const choisir = (r: Refuge) => {
+    setChoisiId(r.id)
+    const boutiques = commercesDe(s, r.id).filter(situe)
+    cadrer([r, ...boutiques], boutiques.length > 0)
+  }
+  const annuler = () => {
+    if (!choisi) return
+    setChoisiId(undefined)
+    cadrer(refugesDe(massif))
+  }
+  const changerMassif = (m: string) => {
+    setMassif(m)
+    if (m && choisi?.massif !== m) setChoisiId(undefined)
+    cadrer(refugesDe(m))
+  }
 
   useEffect(() => {
     const anime = !matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -50,15 +82,16 @@ export function Carte() {
     cadrer(s.refuges)
     for (const r of s.refuges) {
       const m = L.marker(lieu(r), { icon: L.divIcon({ className: 'repere', iconSize: [44, 44] }) }).addTo(c)
-      m.on('click', () => setChoisiId(r.id))
+      m.on('click', () => choisir(r))
       m.on('keydown', ({ originalEvent: e }) => {
         if (e.key !== 'Enter' && e.key !== ' ') return
         e.preventDefault()
-        setChoisiId(r.id)
+        choisir(r)
       })
       reperes.current.set(r.id, m)
     }
     return () => {
+      finirZoom(c)
       c.remove()
       carte.current = null
       moi.current = null
@@ -74,11 +107,34 @@ export function Carte() {
       e.innerHTML = MAISON + (produits ? `<b class="pastille">${produits}</b>` : '')
       e.classList.toggle('demande', produits > 0)
       e.classList.toggle('choisi', r.id === choisiId)
+      e.classList.toggle('retrait', !!choisiId && r.id !== choisiId)
+      e.hidden = !!massif && r.massif !== massif
       e.setAttribute('aria-label', `${r.nom}, ${produits ? `${pluriel(produits, 'produit')} à monter` : 'rien à monter'}`)
       e.setAttribute('aria-pressed', String(r.id === choisiId))
       m.setZIndexOffset(r.id === choisiId ? 1000 : 0)
     }
+  }, [s, choisiId, massif])
+
+  useEffect(() => {
+    if (!choisi) return
+    const lieux: (Position & { nom: string })[] = [choisi, ...commercesDe(s, choisi.id).filter(situe)]
+    const boutiques = lieux.slice(1).map((x) => {
+      // Le nom s'écrit du côté opposé au point voisin.
+      const haut = x.latitude > plusProche(lieux.filter((y) => y !== x), x).latitude
+      return L.marker(lieu(x), { icon: L.divIcon({ className: 'commerce', html: BOUTIQUE, iconSize: [28, 28] }), interactive: false, keyboard: false, zIndexOffset: 500 })
+        .bindTooltip(x.nom, { permanent: true, direction: haut ? 'top' : 'bottom', offset: [0, haut ? -14 : 14] })
+        .addTo(carte.current!)
+    })
+    return () => boutiques.forEach((m) => m.remove())
   }, [s, choisiId])
+
+  useEffect(() => {
+    const c = carte.current!
+    c.on('click', annuler)
+    return () => {
+      c.off('click', annuler)
+    }
+  })
 
   useEffect(() => {
     const { url, source } = FONDS[fond]
@@ -115,6 +171,7 @@ export function Carte() {
           .addTo(carte.current)
         cadrer([coords, proche])
         setChoisiId(proche.id)
+        setMassif((m) => (m === proche.massif ? m : ''))
         setRecherche(false)
         setEtat(`Refuge le plus proche : ${proche.nom}.`)
       },
@@ -132,7 +189,16 @@ export function Carte() {
 
   return (
     <>
-      <div className="carte">
+      <div className="champ massif">
+        <label htmlFor="massif">Massif</label>
+        <select id="massif" value={massif} onChange={(e) => changerMassif(e.target.value)}>
+          <option value="">Tous les massifs</option>
+          {massifs.map((m) => (
+            <option key={m}>{m}</option>
+          ))}
+        </select>
+      </div>
+      <div className="carte" onKeyDown={(e) => e.key === 'Escape' && annuler()}>
         <div ref={boite} className="fond" role="region" aria-label="Carte des refuges" />
         <div className="sur-carte">
           <select aria-label="Fond de carte" value={fond} onChange={(e) => setFond(e.target.value as Fond)}>
@@ -145,7 +211,7 @@ export function Carte() {
           </button>
         </div>
       </div>
-      <p className="aide">Refuges et positions fictifs.</p>
+      <p className="aide">Refuges, commerces et positions fictifs.</p>
       <div role="status">
         {fondAbsent && <p className="encadre">Le fond de carte ne se charge pas. Vérifiez votre connexion, changez de fond ou passez à la liste.</p>}
         {etat && <p className="etat-position">{etat}</p>}
@@ -157,6 +223,7 @@ export function Carte() {
             <p className="etat">
               {choisi.massif}, {altitude(choisi.altitude)}
             </p>
+            {fournisseurs && <p className="etat">Commerces : {fournisseurs}</p>}
           </div>
           <span className={n ? 'badge s-disponible' : 'etat'}>{n ? `${pluriel(n, 'produit')} à monter` : 'Rien à monter'}</span>
           <button className="principal" onClick={() => aller({ nom: 'refuge', refugeId: choisi.id })}>
